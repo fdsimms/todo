@@ -1,6 +1,9 @@
-import { BEAT_CHECK_SCALE, MAX_BEATS, beatRow, dayTally } from '../utils/beats';
+import { BEAT_CHECK_SCALE, MAX_BEATS, beatRow, dayTally, describeDayTally } from '../utils/beats';
 
-const row = (total: number, done: number, width = 350, size = 10) => beatRow({ total, done, width, size });
+const row = (total: number, done: number, width = 350, size = 10) =>
+  beatRow({ total, done, byOther: 0, missed: 0, width, size });
+const mixed = (total: number, done: number, byOther: number, missed: number) =>
+  beatRow({ total, done, byOther, missed, width: 350, size: 10 });
 
 describe('beatRow', () => {
   it('draws nothing for nothing', () => {
@@ -47,19 +50,62 @@ describe('beatRow', () => {
   });
 });
 
+describe('beatRow with misses and other people', () => {
+  it('counts them among the filled dots and keeps the check open', () => {
+    expect(mixed(10, 3, 2, 1)).toMatchObject({ dots: 9, filled: 6, byOther: 2, missed: 1, checkFilled: false });
+  });
+
+  it('fills the check once nothing is left, taking one the user did', () => {
+    expect(mixed(6, 3, 2, 1)).toMatchObject({ dots: 5, filled: 5, byOther: 2, missed: 1, checkFilled: true });
+  });
+
+  it('draws every dot when none of it was the user\'s, so the check swallows none', () => {
+    expect(mixed(1, 0, 0, 1)).toMatchObject({ dots: 1, filled: 1, missed: 1, checkFilled: true });
+    expect(mixed(3, 0, 2, 1)).toMatchObject({ dots: 3, filled: 3, byOther: 2, missed: 1, checkFilled: true });
+    expect(mixed(100, 0, 0, 100)).toMatchObject({ dots: MAX_BEATS, filled: MAX_BEATS, missed: MAX_BEATS });
+  });
+
+  it('keeps one dot for a single miss on a long day', () => {
+    expect(mixed(200, 100, 1, 1)).toMatchObject({ byOther: 1, missed: 1 });
+  });
+
+  it('never fills more dots than it draws', () => {
+    for (let total = 1; total <= 90; total++) {
+      for (let missed = 0; missed <= total; missed++) {
+        const r = mixed(total, 0, total - missed, missed)!;
+        expect(r.filled).toBe(r.dots);
+        expect(r.byOther + r.missed).toBe(r.dots);
+      }
+    }
+  });
+});
+
+describe('describeDayTally', () => {
+  it('counts each kind on its own', () => {
+    expect(describeDayTally({ done: 0, byOther: 0, missed: 0, total: 0 })).toBe('Nothing on today');
+    expect(describeDayTally({ done: 2, byOther: 0, missed: 0, total: 3 })).toBe('2 of 3 done today');
+    expect(describeDayTally({ done: 2, byOther: 1, missed: 1, total: 5 })).toBe('2 of 5 done today, 1 done by someone else, 1 missed');
+  });
+});
+
 describe('dayTally', () => {
-  const task = (id: string, over: { completed?: boolean; polarity?: 'positive' | 'negative' } = {}) =>
-    ({ id, completed: false, polarity: 'positive' as const, ...over });
+  const task = (id: string, over: { completed?: boolean; polarity?: 'positive' | 'negative'; missedAt?: string; doneByOtherAt?: string } = {}) =>
+    ({ id, completed: false, polarity: 'positive' as const, missedAt: null, doneByOtherAt: null, ...over });
 
   it('counts what is done and what is left', () => {
-    expect(dayTally([task('a'), task('b')], [task('c')])).toEqual({ done: 1, total: 3 });
+    expect(dayTally([task('a'), task('b')], [task('c')])).toEqual({ done: 1, byOther: 0, missed: 0, total: 3 });
   });
 
   it('counts a row held on the list while its checkmark plays once', () => {
-    expect(dayTally([task('a'), task('b', { completed: true })], [task('b')])).toEqual({ done: 1, total: 2 });
+    expect(dayTally([task('a'), task('b', { completed: true })], [task('b')])).toEqual({ done: 1, byOther: 0, missed: 0, total: 2 });
   });
 
   it('leaves out a habit to avoid, which is never finished', () => {
-    expect(dayTally([task('a'), task('n', { polarity: 'negative' })], [])).toEqual({ done: 0, total: 1 });
+    expect(dayTally([task('a'), task('n', { polarity: 'negative' })], [])).toEqual({ done: 0, byOther: 0, missed: 0, total: 1 });
+  });
+
+  it('keeps misses and other people apart from what the user did', () => {
+    const closed = [task('a'), task('b', { doneByOtherAt: '2026-12-30T10:00:00' }), task('c', { missedAt: '2026-12-30T10:00:00' })];
+    expect(dayTally([task('d')], closed)).toEqual({ done: 1, byOther: 1, missed: 1, total: 4 });
   });
 });

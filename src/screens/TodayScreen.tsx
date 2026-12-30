@@ -31,14 +31,14 @@ import { format } from 'date-fns/format';
 import type { ContextRow, NutrientKey, Task, TaskGroup, TaskTemplate, Category, TimeOfDay } from '../types';
 import { runAfterPaint, runAfterTransition } from '../utils/afterPaint';
 import { landingFor, taskHomeFor } from '../utils/taskHome';
-import { isTaskNew, isTaskVisible, isDismissedToday, isRelevantToGroupToday, groupRoster, isQuotaTask, isRecurrenceNotYetDue, displayTitleFor, getVisibleAt } from '../utils/visibilityUtils';
+import { isTaskNew, isTaskVisible, isDismissedToday, isRelevantToGroupToday, groupRoster, isQuotaTask, isRecurrenceNotYetDue, displayTitleFor, getVisibleAt, isRealCompletion } from '../utils/visibilityUtils';
 import { sameGroupsApartFromFold } from '../utils/groupFold';
 import { openTasksOf } from '../utils/openTasks';
 import { reuseUnchangedLists } from '../utils/stableLists';
 import { confirmBulkSetWhen } from '../utils/scheduleMovePrompt';
 import { type CreatedTaskDestination } from '../utils/createdTaskPlacement';
 import { editedTaskMove } from '../utils/editedTaskMove';
-import { completedOnDay, describeAllClear } from '../utils/allClear';
+import { settledOnDay, describeAllClear } from '../utils/allClear';
 import { idsPresent, taskById } from '../utils/taskRows';
 import {
   makeCategoryGroups,
@@ -4704,10 +4704,12 @@ export function TodayScreen() {
   // date-fns `isToday`, which drops the day's completions at midnight even
   // where dayResetTime says the day runs to 4am, so anyone with a late reset
   // watched "40m done" go back to nothing hours before their day was over.
-  const completedToday = useMemo(
-    () => completedOnDay(allTasks, getLogicalDayKey(new Date(), dayResetTime), dayResetTime),
+  const settledToday = useMemo(
+    () => settledOnDay(allTasks, getLogicalDayKey(new Date(), dayResetTime), dayResetTime),
     [allTasks, dayResetTime],
   );
+  // Only what the user did; the dots also draw the misses and other people's.
+  const completedToday = useMemo(() => settledToday.filter(isRealCompletion), [settledToday]);
 
   // Nothing to say when the list is empty only because the user just hid it —
   // "All clear" over a screen of pinned tasks would be flatly wrong, and the
@@ -5614,7 +5616,7 @@ export function TodayScreen() {
             />
           ) : undefined}
         >
-          <DayBeats visible={showingToday ? visibleTasks : null} completed={completedToday} />
+          <DayBeats visible={showingToday ? visibleTasks : null} settled={settledToday} />
         </ScreenHeader>
 
         {/* The page behind the section cards. */}

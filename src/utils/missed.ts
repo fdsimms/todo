@@ -30,7 +30,7 @@ import { normalizeTitle } from './taskInstances';
 // field (an old serialized row, a partial fixture) reads as "not missed"
 // rather than silently as missed — the safe direction, since the alternative
 // is every completion in the app's history dropping out of every statistic.
-export function isMissed(task: Task): boolean {
+export function isMissed(task: Pick<Task, 'missedAt'>): boolean {
   return !!task.missedAt;
 }
 
@@ -39,7 +39,7 @@ export function isRealCompletion(task: Task): boolean {
 }
 
 /** Whether a row is a completion somebody else made (`Task.doneByOtherAt`). */
-export function isDoneByOther(task: Task): boolean {
+export function isDoneByOther(task: Pick<Task, 'doneByOtherAt'>): boolean {
   return !!task.doneByOtherAt;
 }
 

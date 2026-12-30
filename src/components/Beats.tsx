@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useColors } from '../theme/ThemeContext';
 import { animation, border, type Colors } from '../theme';
 import { useReduceMotion } from '../utils/useReduceMotion';
-import { BEAT_CHECK_SCALE, beatRow } from '../utils/beats';
+import { BEAT_CHECK_SCALE, beatRow, type BeatRow } from '../utils/beats';
 
 /** The app icon's check, on a 24-unit grid. */
 const CHECK = 'M5 13.5 10 18.5 19 6.5';
@@ -17,6 +17,10 @@ const LARGE = 16;
 interface Props {
   total: number;
   done: number;
+  /** Closed out by somebody else, drawn as a ring with a center dot. Not part of `done`. */
+  byOther?: number;
+  /** Marked missed, drawn as an ×. Not part of `done`. */
+  missed?: number;
   /** The dot it aims for. It draws smaller when there are too many to fit. */
   size?: number;
   /** What a screen reader says: "5 of 23 done". */
@@ -30,15 +34,19 @@ interface Props {
  * One dot for each thing there is to do, ending in the check from the app icon.
  * It is how far through a day, a project or a fast is, everywhere the app says so:
  * filled for what is done, an outline for what is left, and the check fills when
- * nothing is.
+ * nothing is. Somebody else's work and a miss each have a shape as well as a
+ * color (the owner's choice, 30 December 2026, over color alone).
  *
  * A dot that fills while the row is on screen gives one small pop. Which dots
  * there are is `beatRow`'s (tested); this only draws.
  */
-export function Beats({ total, done, size = 10, label, surface, style }: Props) {
+export function Beats({ total, done, byOther = 0, missed = 0, size = 10, label, surface, style }: Props) {
   const colors = useColors();
   const [width, setWidth] = useState(0);
-  const row = useMemo(() => beatRow({ total, done, width, size }), [total, done, width, size]);
+  const row = useMemo(
+    () => beatRow({ total, done, byOther, missed, width, size }),
+    [total, done, byOther, missed, width, size],
+  );
   // The row's height is known before its width is, so nothing under it moves.
   const height = Math.round(size * BEAT_CHECK_SCALE) - Math.round(size * CHECK_RISE) + 1;
   return (
@@ -52,7 +60,7 @@ export function Beats({ total, done, size = 10, label, surface, style }: Props) 
       {row !== null && (
         <>
           {Array.from({ length: row.dots }, (_, i) => (
-            <Dot key={i} filled={i < row.filled} size={row.size} gap={row.gap} colors={colors} />
+            <Dot key={i} kind={dotKind(row, i)} size={row.size} gap={row.gap} colors={colors} />
           ))}
           <Check filled={row.checkFilled} size={row.size} colors={colors} surface={surface ?? colors.bg} />
         </>
@@ -77,20 +85,46 @@ function usePop(filled: boolean) {
   return scale;
 }
 
-const Dot = React.memo(function Dot({ filled, size, gap, colors }: { filled: boolean; size: number; gap: number; colors: Colors }) {
-  const scale = usePop(filled);
+type DotKind = 'done' | 'byOther' | 'missed' | 'open';
+
+function dotKind(row: BeatRow, i: number): DotKind {
+  if (i >= row.filled) return 'open';
+  if (i >= row.filled - row.missed) return 'missed';
+  return i >= row.filled - row.missed - row.byOther ? 'byOther' : 'done';
+}
+
+const Dot = React.memo(function Dot({ kind, size, gap, colors }: { kind: DotKind; size: number; gap: number; colors: Colors }) {
+  const scale = usePop(kind !== 'open');
+  const stroke = size >= LARGE ? 2.5 : size < 8 ? border.md : 2;
+  const box = { width: size, height: size, marginRight: gap, transform: [{ scale }] };
+  if (kind === 'byOther' || kind === 'missed') {
+    const mid = size / 2;
+    // The × stops short of the corners so its round caps stay inside the dot's box.
+    const inset = size * 0.16;
+    const far = size - inset;
+    return (
+      <Animated.View style={box}>
+        <Svg width={size} height={size}>
+          {kind === 'byOther' ? (
+            <>
+              <Circle cx={mid} cy={mid} r={mid - stroke / 2} fill="none" stroke={colors.purple} strokeWidth={stroke} />
+              <Circle cx={mid} cy={mid} r={size * 0.18} fill={colors.purple} />
+            </>
+          ) : (
+            <Path d={`M${inset} ${inset}L${far} ${far}M${far} ${inset}L${inset} ${far}`} stroke={colors.red} strokeWidth={size * 0.24} strokeLinecap="round" />
+          )}
+        </Svg>
+      </Animated.View>
+    );
+  }
   return (
     <Animated.View
-      style={{
-        width: size,
-        height: size,
+      style={[box, {
         borderRadius: size / 2,
-        marginRight: gap,
-        borderWidth: size >= LARGE ? 2.5 : size < 8 ? border.md : 2,
-        borderColor: filled ? colors.doneEdge : colors.controlBorder,
-        backgroundColor: filled ? colors.done : 'transparent',
-        transform: [{ scale }],
-      }}
+        borderWidth: stroke,
+        borderColor: kind === 'done' ? colors.doneEdge : colors.controlBorder,
+        backgroundColor: kind === 'done' ? colors.done : 'transparent',
+      }]}
     />
   );
 });

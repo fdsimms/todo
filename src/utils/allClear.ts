@@ -24,9 +24,18 @@ import { isRealCompletion } from './missed';
  * hours before the day they belong to is over.
  *
  * Excludes subtasks, since a checked-off step under a live parent isn't a task
- * finished, and anything marked missed rather than done (`isRealCompletion`).
+ * finished, and anything marked missed or done by someone else
+ * (`isRealCompletion`).
  */
 export function completedOnDay(tasks: Task[], dayKey: string, dayResetTime?: string): Task[] {
+  return settledOnDay(tasks, dayKey, dayResetTime).filter(isRealCompletion);
+}
+
+/**
+ * Every task closed out on a day, however it was: done, done by someone else or
+ * missed. What Today's dots draw, one color and shape each.
+ */
+export function settledOnDay(tasks: Task[], dayKey: string, dayResetTime?: string): Task[] {
   // Nothing finished before the day started can belong to it (a logical day
   // never starts later than a later moment's does), so that one comparison
   // rules out nearly all of history before the day key, which is the
@@ -43,7 +52,7 @@ export function completedOnDay(tasks: Task[], dayKey: string, dayResetTime?: str
     if (at == null || t.parentId) return false;
     const canonical = at.length === 24 && at.charCodeAt(23) === 90;
     if (canonical ? at < dayStartIso : Date.parse(at) < dayStart) return false;
-    return isRealCompletion(t) && getLogicalDayKey(new Date(at), dayResetTime) === dayKey;
+    return t.completed && getLogicalDayKey(new Date(at), dayResetTime) === dayKey;
   });
 }
 

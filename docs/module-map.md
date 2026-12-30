@@ -44,7 +44,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/alarmSounds.ts` — BUILT_IN_SOUNDS, BuiltInSoundId, CUSTOM_SOUND_PREFIX, ALARM_SOUND_MAX_SECONDS, ALARM_SOUNDS_SETTING, SOUND_IMPORT_FAILED, DEFAULT_SOUND_LABEL, isBuiltInSound, customSoundId, customSoundRef, +12 more
 - `src/utils/alarms.ts` — QUICK_ALARM_MINUTES, QUICK_ALARM_CHOICES, MISSED_MISSION_WINDOW_MS, QUICK_ALARM_MIN_MINUTES, QUICK_ALARM_MAX_MINUTES, describeQuickLength, formatAlarmMinutes, atTime, nextClockTime, isRepeating, +25 more
 - `src/utils/alcohol.ts` — US_STANDARD_DRINK_G, STANDARD_DRINK_SIZES, setDisplayDrinkGrams, getDisplayDrinkGrams, normalizeStandardDrinkGrams, DRINK_PRESETS, DRINK_STEP, MAX_ENTRY_DRINKS, gramsFromDrinks, drinksFromGrams, +9 more
-- `src/utils/allClear.ts` — completedOnDay, describeAllClear, shouldPlayBeat
+- `src/utils/allClear.ts` — completedOnDay, settledOnDay, describeAllClear, shouldPlayBeat
 - `src/utils/allDaySpans.ts` — AllDayBar, AllDayLayout, layoutAllDay, FOLDED_ALL_DAY_SLOTS, fitAllDay, headerRowCount
 - `src/utils/allergenGuess.ts` — Allergen, guessAllergens, describeAllergens
 - `src/utils/amountMath.ts` — resolveAmountMath, AmountOperator, AMOUNT_OPERATORS, appendOperator
@@ -77,7 +77,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/beatIcon.ts` — BeatIconName, BeatIconRef, isBeatIconName, beatIconFromRef, beatGlyph, beatIconWords
 - `src/utils/beatMark.ts` — BeatMarkGeometry, beatMarkGeometry, BEAT_STEP_MS
 - `src/utils/beatSound.ts` — playBeatSound
-- `src/utils/beats.ts` — BeatRow, BEAT_CHECK_SCALE, MAX_BEATS, beatRow, dayTally
+- `src/utils/beats.ts` — BeatRow, BEAT_CHECK_SCALE, MAX_BEATS, beatRow, dayTally, describeDayTally
 - `src/utils/biostatsWidget.ts` — BiostatsMark, BiostatsCollapsed, biostatsCollapsed, isPinnableRow, shownFromStored
 - `src/utils/birthdayTasks.ts` — DEFAULT_BIRTHDAY_LEAD_DAYS, DEFAULT_BIRTHDAY_GIFT_LEAD_DAYS, MAX_BIRTHDAY_LEAD_DAYS, clampBirthdayLeadDays, clampBirthdayGiftLeadDays, parseBirthdayLeadDays, parseBirthdayGiftLeadDays, birthdaySourceId, parseBirthdaySource, parseBirthdayGiftSource, +15 more
 - `src/utils/blankPicker.ts` — isBlankExcluded, blankFits, kitchenEntryItemId, BlankCandidate, BlankChoices, USUAL_CANDIDATE_LIMIT, blankChoices, needsUsing, BlankSuggestion, blankSuggestions, +3 more
