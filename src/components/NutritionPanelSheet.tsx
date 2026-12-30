@@ -26,6 +26,8 @@ import {
   panelFormChanges,
   panelFormFrom,
   preferPerServing,
+  relabelPanelBasis,
+  statedServingMl,
   switchPanelBasis,
   readPanelNumber,
   servingWeightToGrams,
@@ -148,10 +150,12 @@ import { BUTTON_LABEL } from '../copy/shared';
  *
  * **A g/oz toggle on Serving weight is the one piece of arithmetic done for
  * you** (`servingWeightToGrams`): a label with no metric figure needs no mental
- * multiplication. **Moving the basis selector converts the typed figures when
- * the serving's size allows it** (`switchPanelBasis`), and says under the
- * selector what it did or why it left them alone. The selector reads as a unit
- * switch, so relabeling figures in place read as a bug. A barcode or search fill
+ * multiplication. **Moving the basis selector converts the typed figures**
+ * (`switchPanelBasis`), and says under the selector what it did. 1 g stands in
+ * for 1 ml when only one is stated. With neither, the selector stays put and
+ * asks for the size; saying the figures already are in that basis is a separate
+ * button. The selector reads as a unit switch, so relabeling figures in place
+ * read as a bug. A barcode or search fill
  * is shown per serving too when that converts exactly (`preferPerServing`), and
  * stays in the source's basis when it can't, since nobody picked that tab. A
  * button that rewrote figures on request (the old "Recalculate") stays gone,
@@ -253,6 +257,12 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
   // What the last move of the basis selector did to the typed figures. Cleared by
   // anything else that changes them, so it never describes figures that moved on.
   const [basisNote, setBasisNote] = useState<string | null>(null);
+  // The basis that was picked and couldn't be converted to yet.
+  const [pendingBasis, setPendingBasis] = useState<FoodNutrition['basis'] | null>(null);
+  // The figures before the last conversion, so correcting the serving volume
+  // converts them again from what they were rather than on top of themselves.
+  const [origin, setOrigin] = useState<Pick<PanelForm, 'basis' | 'amounts'> | null>(null);
+  const forgetConversion = () => { setBasisNote(null); setPendingBasis(null); setOrigin(null); };
   const [foodSearching, setFoodSearching] = useState(false);
   // The portion table of a food picked from the search, merged into the saved
   // panel; the form has no field for it. See the header note.
@@ -295,7 +305,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
     setReading(false);
     setScanning(false);
     setScanNote(null);
-    setBasisNote(null);
+    forgetConversion();
     setFoodSearching(false);
     pickedPortions.current = null;
     setServingOpen(false);
@@ -375,7 +385,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
       setColumn(0);
       const next = applyLabelReading(formRef.current, read, 0);
       setForm(next);
-      setBasisNote(null);
+      forgetConversion();
       // A fresh read is grams, same as every source here — see the field's own
       // reset in the `visible` effect for why this always lands back on 'g'.
       setWeightUnit('g');
@@ -427,7 +437,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
     setColumn(index);
     const next = applyLabelReading(formRef.current, label, index);
     setForm(next);
-    setBasisNote(null);
+    forgetConversion();
     setWeightUnit('g');
     setWeightText(next.servingGrams);
     setBad([]);
@@ -466,6 +476,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
     const asServing = preferPerServing(next);
     next = asServing.form;
     setForm(next);
+    forgetConversion();
     setBasisNote(asServing.note);
     setWeightUnit('g');
     setWeightText(next.servingGrams);
@@ -490,6 +501,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
     const asServing = preferPerServing(applyFoodNutrition(formRef.current, found));
     const next = asServing.form;
     setForm(next);
+    forgetConversion();
     setBasisNote(asServing.note);
     setWeightUnit('g');
     setWeightText(next.servingGrams);
@@ -506,7 +518,7 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
 
   const setAmount = (key: NutrientKey, text: string) => {
     setForm(f => ({ ...f, amounts: { ...f.amounts, [key]: text } }));
-    setBasisNote(null);
+    forgetConversion();
     setBad(b => (b.includes(key) ? b.filter(k => k !== key) : b));
   };
 
@@ -555,6 +567,31 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
     setPackageUnit(unit);
     setPackageText(gramsToServingWeight(grams, unit));
   };
+
+  const moveBasis = (from: PanelForm, basis: FoodNutrition['basis']) => {
+    const switched = switchPanelBasis(from, basis);
+    setForm(switched.form);
+    setBasisNote(switched.note);
+    setPendingBasis(switched.needs ? basis : null);
+    setOrigin(switched.converted ? { basis: from.basis, amounts: from.amounts } : null);
+  };
+
+  const setServingMl = (text: string) => {
+    setBad(b => b.filter(k => k !== 'servingMl'));
+    const next = { ...formRef.current, servingMl: text };
+    if (!origin) { setForm(next); return; }
+    const again = switchPanelBasis({ ...next, ...origin }, next.basis);
+    setForm(again.converted ? again.form : next);
+    if (again.converted) setBasisNote(again.note);
+  };
+
+  // The serving size a conversion asks for, beside the selector that needs it.
+  const byVolume = [form.basis, pendingBasis, origin?.basis].includes('per100ml');
+  const needsWeight = pendingBasis !== null && !byVolume;
+  // What the field shows before anyone types: the serving text's volume, else
+  // the weight standing in for it (1 g as 1 ml).
+  const servingMlShown = form.servingMl
+    ?? String(statedServingMl(form) ?? (typeof readPanelNumber(form.servingGrams) === 'number' ? readPanelNumber(form.servingGrams) : ''));
 
   // What the scan will offer for the whole package, shown while it is being typed
   // so a mistyped unit (227 oz for 227 g) shows up as an absurd count at once.
@@ -897,15 +934,59 @@ export function NutritionPanelSheet({ visible, foodName, scopeNote, nutrition, o
                 label="The numbers on the label are"
                 options={BASIS_OPTIONS}
                 value={form.basis}
-                onChange={basis => {
-                  const switched = switchPanelBasis(formRef.current, basis);
-                  setForm(switched.form);
-                  setBasisNote(switched.note);
-                }}
+                onChange={basis => moveBasis(formRef.current, basis)}
                 surface="card"
               />
               <HelpText style={styles.hint}>{basisCaption}</HelpText>
+              {(byVolume || bad.includes('servingMl')) && (
+                <View style={styles.basisRow}>
+                  <Text style={styles.basisRowLabel}>Serving volume</Text>
+                  <TextField
+                    style={[styles.basisInput, bad.includes('servingMl') && styles.inputBad]}
+                    value={servingMlShown}
+                    onChangeText={setServingMl}
+                    placeholder="e.g. 240"
+                    placeholderTextColor={colors.textTertiary}
+                    keyboardType="decimal-pad"
+                    inputAccessoryViewID={NUMBER_PAD_ACCESSORY_ID}
+                    accessibilityLabel="Serving volume in milliliters"
+                    selectTextOnFocus
+                  />
+                  <Text style={styles.unit}>ml</Text>
+                </View>
+              )}
+              {needsWeight && (
+                <View style={styles.basisRow}>
+                  <Text style={styles.basisRowLabel}>Serving weight</Text>
+                  <TextField
+                    style={[styles.basisInput, bad.includes('servingGrams') && styles.inputBad]}
+                    value={weightText}
+                    onChangeText={setWeightAmount}
+                    placeholder={weightUnit === 'g' ? 'e.g. 30' : 'e.g. 1'}
+                    placeholderTextColor={colors.textTertiary}
+                    keyboardType="decimal-pad"
+                    inputAccessoryViewID={NUMBER_PAD_ACCESSORY_ID}
+                    accessibilityLabel={`Serving weight in ${weightUnit === 'g' ? 'grams' : 'ounces'}`}
+                    selectTextOnFocus
+                  />
+                  <Text style={styles.unit}>{weightUnit}</Text>
+                </View>
+              )}
               {basisNote !== null && <Text style={styles.basisNote}>{basisNote}</Text>}
+              {pendingBasis !== null && (
+                <View style={styles.basisActions}>
+                  <InlineAction
+                    label={`The numbers are already ${NUTRITION_BASIS_LABEL[pendingBasis]}`}
+                    variant="neutral"
+                    onPress={() => {
+                      haptics.tap();
+                      setForm(relabelPanelBasis(formRef.current, pendingBasis));
+                      forgetConversion();
+                    }}
+                  />
+                  <InlineAction label="Convert" onPress={() => { haptics.tap(); moveBasis(formRef.current, pendingBasis); }} />
+                </View>
+              )}
             </View>
             <NutrientFieldsCard amounts={form.amounts} bad={bad} onChange={setAmount} />
 
@@ -1012,6 +1093,21 @@ function makeStyles(colors: Colors) {
     servingRowValue: { color: colors.textSecondary, fontSize: font.sm },
     hint: { color: colors.textSecondary, fontSize: font.xs, lineHeight: 16 },
     basisNote: { color: colors.text, fontSize: font.xs, lineHeight: 16 },
+    basisRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    basisRowLabel: { flex: 1, color: colors.text, fontSize: font.sm, fontWeight: fontWeight.medium },
+    basisInput: {
+      width: 104,
+      textAlign: 'right',
+      color: colors.text,
+      fontSize: font.md,
+      backgroundColor: colors.bg,
+      borderRadius: radius.md,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.sm,
+      borderWidth: border.thin,
+      borderColor: colors.separator,
+    },
+    basisActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.sm },
     derived: { color: colors.text, fontSize: font.xs, lineHeight: 16, fontWeight: fontWeight.semibold },
     error: { color: colors.redText, fontSize: font.sm, lineHeight: 18, marginTop: spacing.md },
   });

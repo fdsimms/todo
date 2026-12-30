@@ -184,6 +184,20 @@ export function scalePanelToAmount(
     }
   }
 
+  // "1 serving" of a per-100ml panel whose serving is stated only as a weight
+  // (a database that filed a bottle's millilitres as grams): water's density
+  // again, approximate. The portion table, where it can relate the two, was
+  // already asked by `panelMultiplier`.
+  if (factor === null && panel.basis === 'per100ml' && panel.servingGrams !== null && panel.servingGrams > 0) {
+    const asked = parseQuantity(measured);
+    if (asked.unit === 'serving' && asked.amount !== null && rationalToNumber(asked.amount) > 0) {
+      const millilitres = rationalToNumber(asked.amount) * panel.servingGrams;
+      factor = millilitres / 100;
+      approximate = true;
+      fallbackGrams = millilitres;
+    }
+  }
+
   // "1 serving" of a drink on a per-100g panel whose label states the serving
   // as a volume only ("1 bottle (414 ml)"): no serving weight exists to scale
   // by, so water's density stands in, flagged approximate like the fallbacks
