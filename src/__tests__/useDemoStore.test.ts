@@ -9,6 +9,7 @@
  * are genuinely separate stores and a leak between them would show up as a
  * real test failure rather than being papered over by a shared handle.
  */
+import { addMonths } from 'date-fns/addMonths';
 import { isWandermentLink } from '../utils/wandermentSync';
 import { auditCatalog } from '../utils/catalogAudit';
 import { listItemFinder } from '../utils/listMode';
@@ -1071,7 +1072,9 @@ describe('demo mode', () => {
     expect(projectable.length).toBeGreaterThan(0);
 
     const grid = buildCalendarGrid(new Date(), 0);
-    const buckets = buildDayBuckets(tasks, { from: grid[0], to: grid[grid.length - 1] });
+    // Through next month's grid too: late in a month this one has no days left to project onto.
+    const next = buildCalendarGrid(addMonths(new Date(), 1), 0);
+    const buckets = buildDayBuckets(tasks, { from: grid[0], to: next[next.length - 1] });
     expect([...buckets.values()].some(b => b.projectedOnly)).toBe(true);
     // And the three date signals a cell can colour are all represented.
     const kinds = new Set([...buckets.values()].flatMap(b => b.dots.map(d => d.kind)));
