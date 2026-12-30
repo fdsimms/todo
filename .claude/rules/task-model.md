@@ -38,8 +38,8 @@ A record or setting added to the store's action goes in the replica's in the sam
 ## Pinning — a pinned task has two rows, and that's the feature
 
 Pinning adds a **copy** of a task to a "Pinned Tasks" block at the top of Today. The original row
-stays exactly where it is, in its own category section, and carries no mark of its own (the block at
-the top is what says it is pinned; unpin from either row's menu). Both rows are live
+stays exactly where it is, in its own category section, and its pin button, on the row without
+opening it, shows filled (the owner's choice, 29 December 2026). Unpin from either row. Both rows are live
 and interchangeable — same task, so completing or swiping either does the same thing.
 
 **Never filter pinned tasks out of the main list, except one with no category, and never render a

@@ -3717,10 +3717,9 @@ const TaskItemRow = React.memo(function TaskItem({
   const travelTimeline = travelFold && travelOpen && travelArrival !== null && reminderTimeLabel !== null;
   const notesStayInTitle = markersOnMeta && (hasNotes || hasAttachments) && !hasOtherMeta && !hasDeadline;
 
-  // On the open row, except in a stack, whose rows carry it closed too (the
-  // owner's choice, 29 December 2026). Elsewhere a pinned task already sits in
-  // the block at the top of Today, so a glyph on every closed row took title
-  // width to say nothing.
+  // On the row itself, closed or open, everywhere pinning applies (the owner's
+  // choice, 29 December 2026, over the open row only and over stacks only,
+  // which both saved title width and read as pinning having gone).
   const canShowPin = showActions && showPin && canPinTask(task) && !pinWaiting;
   const pinShown = pinOverride ?? pinLit;
   const handlePinPress = () => {
@@ -3738,26 +3737,23 @@ const TaskItemRow = React.memo(function TaskItem({
       if (pinWritesPending.current === 0) setPinOverride(null);
     });
   };
-  const pinButtonFor = (onRow: boolean) => {
-    const Button = onRow ? HoverTouchable : PressableScale;
-    return (
-      <Button
-        activeOpacity={interaction.activeOpacity}
-        onPress={handlePinPress}
-        hitSlop={8}
-        style={onRow ? styles.mapBtn : styles.iconActionBtn}
-        accessibilityRole="button"
-        accessibilityState={{ selected: pinShown }}
-        accessibilityLabel={pinShown ? `Unpin ${task.title}` : `Pin ${task.title}`}
-      >
-        <PinIcon
-          filled={pinShown}
-          size={onRow ? iconSize.md : iconSize.sm}
-          color={pinShown ? colors.orangeText : colors.textSecondary}
-        />
-      </Button>
-    );
-  };
+  const pinButton = (
+    <HoverTouchable
+      activeOpacity={interaction.activeOpacity}
+      onPress={handlePinPress}
+      hitSlop={8}
+      style={styles.mapBtn}
+      accessibilityRole="button"
+      accessibilityState={{ selected: pinShown }}
+      accessibilityLabel={pinShown ? `Unpin ${task.title}` : `Pin ${task.title}`}
+    >
+      <PinIcon
+        filled={pinShown}
+        size={iconSize.md}
+        color={pinShown ? colors.orangeText : colors.textSecondary}
+      />
+    </HoverTouchable>
+  );
 
   // The calendar and directions buttons.
   const trailingActions = (
@@ -5379,7 +5375,7 @@ const TaskItemRow = React.memo(function TaskItem({
         )
       ) : trailingActions}
 
-      {!selectionMode && indented && canShowPin && pinButtonFor(true)}
+      {!selectionMode && canShowPin && pinButton}
 
       {showActions && (
         <SpotlitSwipeActionButtons
@@ -6257,7 +6253,6 @@ const TaskItemRow = React.memo(function TaskItem({
                       panel rather than on the collapsed row, whose width is the
                       title's and its own link's. */}
                   {automationLinkButton}
-                  {canShowPin && !indented && pinButtonFor(false)}
                   <PressableScale
                     style={[styles.iconActionBtn, styles.iconActionBtnAccent]}
                     onPress={() => onEdit(task.id)}
