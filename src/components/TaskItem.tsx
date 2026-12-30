@@ -6286,18 +6286,26 @@ const TaskItemRow = React.memo(function TaskItem({
   // listed none of it: a repeating task offered Skip, Mark missed and the rest to a finger and
   // nothing to a pointer. Which of these exist, and what each does, is decided here only.
   // Worked out only once the menu has been opened, since it runs the whole skip computation.
+  const chainStepsRemain = !!chainStep && chainStepIndex < task.chainItems.length - 1;
+  const stepsOnSchedule = completionMenuRepeats && task.chainStepOnSchedule;
+  const skipChainOffered = chainStepsRemain && completionMenuRepeats;
   const skipLandsOnIso = mountCompletionMenu && completionMenuRepeats
-    ? skipLandsOn(task, useSettingsStore.getState().dayResetTime)
+    ? skipLandsOn(task, useSettingsStore.getState().dayResetTime, { wholeChain: skipChainOffered })
     : null;
   const completionActions = {
     nextDateLabel: skipLandsOnIso ? formatScheduledDate(skipLandsOnIso) : undefined,
-    onSkip: completionMenuRepeats ? () => { skipNextRecurrence(task.id); afterCompletionMenuChoice(); }
+    // Mid-chain, skipping one step is "Skip to the next step" unless each step has its own date.
+    onSkip: completionMenuRepeats ? (skipChainOffered && !stepsOnSchedule ? undefined : () => { skipNextRecurrence(task.id); afterCompletionMenuChoice(); })
       : skipRemoves ? () => {
         animateLayout();
         if (!deleteTask(task.id, { asSkip: true })) explainLockedDelete();
       }
       : undefined,
     skipRemoves,
+    onSkipChain: skipChainOffered
+      ? () => { skipNextRecurrence(task.id, { wholeChain: true }); afterCompletionMenuChoice(); }
+      : undefined,
+    missMovesToStep: chainStepsRemain && !stepsOnSchedule,
     onMiss: canMiss ? () => handleMiss() : undefined,
     onSomeoneElse: isAnsweredByRecord(task) ? undefined : handleSomeoneElse,
     // Offered only where the tick would log something, which the row's chips already say.
@@ -6313,13 +6321,13 @@ const TaskItemRow = React.memo(function TaskItem({
       ? handleCompleteChain
       : undefined,
     chainStepsAfter: chainStepsLeft(task),
-    onNextStep: chainStep && chainStepIndex < task.chainItems.length - 1
+    onNextStep: chainStepsRemain
       ? () => updateTask(task.id, { chainIndex: chainStepIndex + 1 })
       : undefined,
     onPrevStep: chainStep && chainStepIndex > 0
       ? () => updateTask(task.id, { chainIndex: chainStepIndex - 1 })
       : undefined,
-    onEndChain: canMiss && chainStep && chainStepIndex < task.chainItems.length - 1 &&
+    onEndChain: canMiss && chainStepsRemain &&
       (task.recurrenceType !== 'none' || isMissableMealPlanTask(task))
       ? () => handleMiss(true)
       : undefined,
@@ -6349,6 +6357,7 @@ const TaskItemRow = React.memo(function TaskItem({
       ? [
           ...(completionActions.takeOffCount ? [pointerMenuItem('takeOff', 'Take One Off', 'minus.circle')] : []),
           ...(completionActions.onSkip ? [pointerMenuItem('skip', 'Skip This Time', 'forward.end')] : []),
+          ...(completionActions.onSkipChain ? [pointerMenuItem('skipChain', 'Skip Entire Chain', 'forward.end')] : []),
           ...(completionActions.onMiss ? [pointerMenuItem('miss', 'Mark Missed', 'xmark.circle')] : []),
           ...(completionActions.onCompleteWithoutLogging ? [pointerMenuItem('completeWithoutLogging', 'Complete Without Logging', 'checkmark.circle.badge.xmark')] : []),
           ...(completionActions.onCompleteChain ? [pointerMenuItem('completeChain', 'Complete Entire Chain', 'checkmark.circle.fill')] : []),
@@ -6382,6 +6391,7 @@ const TaskItemRow = React.memo(function TaskItem({
       case 'select': swipeSelect?.onSelect(); return;
       case 'takeOff': completionActions.onTakeOff(); return;
       case 'skip': completionActions.onSkip?.(); return;
+      case 'skipChain': completionActions.onSkipChain?.(); return;
       case 'miss': completionActions.onMiss?.(); return;
       case 'completeWithoutLogging': completionActions.onCompleteWithoutLogging?.(); return;
       case 'completeChain': completionActions.onCompleteChain?.(); return;

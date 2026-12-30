@@ -218,7 +218,7 @@ const ON_A_TASK: Record<string, Action> = {
   },
   miss: { app: (s, id) => s.markMissed(id), mcp: (r, id) => { r.markMissed(id); } },
   'done by someone else': { app: (s, id) => s.completeTask(id, { byOther: true }), mcp: (r, id) => { r.markDoneByOther(id); } },
-  skip: { app: (s, id) => s.skipNextRecurrence(id), mcp: (r, id) => { r.skipOccurrence(id); } },
+  skip: { app: (s, id) => s.skipNextRecurrence(id, { wholeChain: true }), mcp: (r, id) => { r.skipOccurrence(id); } },
   archive: { app: (s, id) => s.archiveTask(id), mcp: (r, id) => { r.setTaskArchived(id, true); } },
   delete: { app: (s, id) => s.deleteTask(id), mcp: (r, id) => { r.deleteTask(id); } },
 };

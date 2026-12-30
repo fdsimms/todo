@@ -11,6 +11,7 @@ import { animateLayout } from './layoutAnimation';
 import { haptics } from './haptics';
 import { BUTTON_LABEL } from '../copy/shared';
 import { explainLockedDelete } from './lockedDelete';
+import { skipsWholeChain } from './chain';
 
 /**
  * Deleting one task by hand, with the question its kind needs asked first: a
@@ -45,7 +46,7 @@ export function confirmDeleteTask(task: Task, onDone?: () => void): void {
         : 'This task repeats. Mark this one missed, or delete it and stop it repeating?',
       [
         { text: BUTTON_LABEL.cancel, style: 'cancel' },
-        ...(canSkip ? [{ text: 'Skip this time', onPress: () => finish(() => store().skipNextRecurrence(task.id), false) }] : []),
+        ...(canSkip ? [{ text: 'Skip this time', onPress: () => finish(() => store().skipNextRecurrence(task.id, { wholeChain: skipsWholeChain(task) }), false) }] : []),
         { text: 'Mark missed', onPress: () => finish(() => store().markMissed(task.id), false) },
         {
           text: 'Delete and stop repeating',

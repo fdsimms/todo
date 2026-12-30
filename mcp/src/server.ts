@@ -3308,7 +3308,7 @@ function registerWriteTools(
 
   server.tool(
     'skip_occurrence',
-    "Skip this occurrence of a repeating task: it moves to its next date with nothing completed, nothing marked missed and its streak untouched, as the app's Skip does. Use mark_missed when the person says they missed it, and defer_task to do it later instead.",
+    "Skip this occurrence of a repeating task: it moves to its next date with nothing completed, nothing marked missed and its streak untouched, as the app's Skip does. On a chain it skips this step and every one after it, and the next date starts at step one (a chain with a date for each step skips just this step). Use mark_missed when the person says they missed it, and defer_task to do it later instead.",
     { id: z.string().min(1) },
     async ({ id }) => {
       try {

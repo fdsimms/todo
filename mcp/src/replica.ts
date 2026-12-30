@@ -2813,6 +2813,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
   const savedLinksUtil = require('../../src/utils/savedLinks') as typeof import('../../src/utils/savedLinks');
   const placeGate = require('../../src/utils/placeGate') as typeof import('../../src/utils/placeGate');
   const taskSkip = require('../../src/utils/taskSkip') as typeof import('../../src/utils/taskSkip');
+  const chain = require('../../src/utils/chain') as typeof import('../../src/utils/chain');
   const taskDates = require('../../src/utils/taskDates') as typeof import('../../src/utils/taskDates');
   const taskDuplicate = require('../../src/utils/taskDuplicate') as typeof import('../../src/utils/taskDuplicate');
   const timerSegments = require('../../src/utils/timerSegments') as typeof import('../../src/utils/timerSegments');
@@ -7489,7 +7490,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (!task) throw new Error(missingTask(id));
       if (task.completed || task.archived) throw new Error('Only an open task has an occurrence to skip.');
       if (task.recurrenceType === 'none') throw new Error(`"${task.title}" doesn't repeat, so there is no next occurrence to skip to. Use defer_task to move it, or archive_task to put it away.`);
-      const patch = taskSkip.skipPatch(task, useSettingsStore.getState().dayResetTime);
+      const patch = taskSkip.skipPatch(task, useSettingsStore.getState().dayResetTime, { wholeChain: chain.skipsWholeChain(task) });
       if (!patch) throw new Error(`"${task.title}" has no occurrence after this one: its repeat has ended. Complete it or archive it instead.`);
       const updated = taskUpdate.mergeTaskUpdate(task, patch, {
         scope: 'series',

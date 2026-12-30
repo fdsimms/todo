@@ -148,6 +148,8 @@ Chain items (`chainItems[]` / `chainIndex`, shown in the editor collocated with 
 
 **"Complete entire chain" (`completeChain`) is `completeTask` once per remaining step**, never a jump of `chainIndex`, so each step keeps its own record, coins and logs. It stops at the last step (`chainStepsLeft`), so a repeating chain's wrap stays open.
 
+**A skip takes one step or the whole chain, as its caller says** (`skipPatch`'s `wholeChain`). The hold menu offers "Skip entire chain" beside "Skip to the next step"; a caller with one Skip (check-in, delete, bulk, the MCP) passes `skipsWholeChain`, which keeps a step with its own date to itself. The expired sweep passes nothing.
+
 **A miss on a rotation (`chainStepOnSchedule`) stays on its step.** One step per occurrence means a miss that advanced `chainIndex` would cost that step its turn; every other chain still walks forward on a miss (`missStaysOnStep` in `taskCompletion.ts`).
 
 **A step carries its own `estimatedMinutes`, and every workload read goes through `estimatedMinutesFor()`** (`src/utils/effort.ts`) rather than `task.estimatedMinutes` — the same discipline `displayTitleFor` imposes for titles, and for the same reason: mid-chain, only one step is on the day, but the task-level estimate covers the whole chain. Read raw and a five-step routine charges its full estimate at *every* step, and since completing a step spawns the next onto the same day, the day's planned total never falls as the chain is worked. The step value is optional and falls back to the task's, so a chain nobody has itemised behaves exactly as before. `activeChainStep()` (`src/utils/chain.ts`) is the one place the "which step is live" rule lives — including that a single-item chain doesn't count as one.
