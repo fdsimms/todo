@@ -47,6 +47,8 @@ export function FeatureAreasSettings() {
   const simpleMode = useSettingsStore(s => s.simpleMode);
   const setSimpleMode = useSettingsStore(s => s.setSimpleMode);
   const tabRoutes = useSettingsStore(s => s.tabRoutes);
+  const showTabNames = useSettingsStore(s => s.showTabNames);
+  const setShowTabNames = useSettingsStore(s => s.setShowTabNames);
   const reopenLastScreen = useSettingsStore(s => s.reopenLastScreen);
   const setReopenLastScreen = useSettingsStore(s => s.setReopenLastScreen);
   const setTabSlot = useSettingsStore(s => s.setTabSlot);
@@ -164,6 +166,16 @@ export function FeatureAreasSettings() {
       <SettingsRow {...slotRow(3)} />
       <View style={styles.sep} />
       <SettingsRow {...slotRow(4)} />
+      <View style={styles.sep} />
+      <SettingsRow
+        entryId="showTabNames"
+        icon="text-outline"
+        iconColor={showTabNames ? colors.accent : undefined}
+        label="Show tab names"
+        hint="Puts each screen’s name under its icon. When off, the bottom bar shows icons only"
+        toggle={showTabNames}
+        onPress={() => setShowTabNames(!showTabNames)}
+      />
       {!isDefaultTabs && (
         <>
           <View style={styles.sep} />
