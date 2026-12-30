@@ -109,6 +109,7 @@ describe('table definitions', () => {
       'textSize',             // sized for one screen, a desk monitor is not a phone
       'grocery_trip_shop_id', // what one device is doing right now
       'tabRoutes',            // an iPad's sidebar and a phone's tab bar differ
+      'showTabNames',         // how this screen's tab bar looks
       'todayWideLayout',      // how one window lays Today out
       'workMode',             // whether this machine is for work: the phone must not hide its own tasks
       'todayGlanceModes',     // and how much it shows above the first task

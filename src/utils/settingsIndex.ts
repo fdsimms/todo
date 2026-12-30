@@ -982,6 +982,8 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'tabRoutes', groupId: 'featureAreas', label: 'Tab bar', section: 'Tab bar',
     keywords: ['tabs', 'bottom bar', 'customize', 'shortcut', 'quick access', 'first tab',
       'second tab', 'third tab', 'fourth tab', 'pin a screen', 'navigation', 'buttons along the bottom'] },
+  { id: 'showTabNames', groupId: 'featureAreas', label: 'Show tab names', section: 'Tab bar',
+    keywords: ['tab labels', 'icons only', 'footer', 'bottom bar', 'text under icons', 'hide text', 'captions'] },
   { id: 'openAppOn', groupId: 'featureAreas', label: 'Open the app on', section: 'Open the app on',
     keywords: ['launch', 'start', 'startup', 'cold start', 'reopen', 'last screen', 'today', 'home',
       'where the app starts', 'first screen'] },
