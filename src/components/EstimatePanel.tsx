@@ -80,7 +80,6 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { holdOnLog } from '../utils/foodHold';
 import { PressableScale } from './PressableScale';
 import { SegmentedControl } from './SegmentedControl';
-import { MealPickerRow } from './MealPickerRow';
 import { TextField } from './TextField';
 import { CookwareWeighIn } from './CookwareWeighIn';
 import { useWeighIn } from '../hooks/useWeighIn';
@@ -212,7 +211,7 @@ interface Props {
    * its own clause and the rest of the description is left to log.
    */
   onDescriptionChange: (text: string) => void;
-  /** Which meal it lands in, chosen by the section the add was started from. */
+  /** Which meal it lands in, as the sheet's pills show it (`MealPillRow`). Null is "Other". */
   slot: MealSlot | null;
   /** The logical day being logged, so a backdated estimate lands where it is shown. */
   at: Date;
@@ -319,7 +318,6 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
    * second time when the meal is refined later.
    */
   const [queueableText, setQueueableText] = useState<string | null>(null);
-  const [chosenSlot, setChosenSlot] = useState<MealSlot | null>(slot);
   // Whether this estimate was just saved as a meal, so the button can turn into
   // a confirmation instead of offering to save the same thing twice. Reset
   // whenever the estimate itself changes, since a re-estimate or a fresh
@@ -657,7 +655,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
     if (queueableText == null) return;
     const result = usePendingEstimateStore.getState().enqueue({
       description: queueableText,
-      slot: chosenSlot,
+      slot,
       at,
       mealPlanEntryId: mealPlanEntryId ?? null,
       context,
@@ -684,7 +682,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
       // invented number with nothing to check it against.
       grams: null,
       nutrition,
-      slot: chosenSlot,
+      slot,
       at,
       mealPlanEntryId: mealPlanEntryId ?? null,
       ...hold,
@@ -937,10 +935,6 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
    * it can be changed again. `mealPlanEntryId` is dropped for the reason
    * `duplicateEntry` drops it (this is a fresh eating, not the planned meal
    * again) unless the caller named one.
-   *
-   * The section this was opened from decides the meal; with no section, a
-   * recalled food's own last-eaten meal stands, rather than it landing under
-   * no meal at all.
    */
   const logStaged = (staged: PendingRecallLog, amount: StagedAmount): string | null => {
     const write = stagedWrite(staged, amount);
@@ -954,7 +948,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
         grams: write.grams,
         nutrition: write.nutrition,
         sourcePanel: write.sourcePanel,
-        slot: chosenSlot ?? staged.food.slot,
+        slot,
         recipeId: staged.food.recipeId,
         itemId: staged.food.itemId,
         productId: staged.food.productId,
@@ -967,7 +961,7 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
         quantity: write.quantity,
         grams: write.grams,
         nutrition: write.nutrition,
-        slot: chosenSlot,
+        slot,
         itemId: staged.food.itemId,
         productId: staged.food.productId,
         mealPlanEntryId: mealPlanEntryId ?? null,
@@ -1524,8 +1518,6 @@ export function EstimatePanel({ description: rawDescription, onDescriptionChange
               </Text>
             </View>
           )}
-
-          {(estimate || loading) && <MealPickerRow value={chosenSlot} onChange={setChosenSlot} />}
 
           {loading && !estimate && (
             <Skeleton label="Estimating" style={styles.card}>
