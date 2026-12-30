@@ -10,12 +10,13 @@ import { SheetHeaderButton } from './SheetHeaderButton';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
 import { HelpText } from './HelpText';
 import { MissionPicker } from './MissionPicker';
+import { AlarmMessageFields } from './AlarmMessageFields';
 import { useTheme } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
 import { fieldLabel } from '../theme/textStyles';
 import { useAlarmStore } from '../store/useAlarmStore';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { alarmAlertTitle, atTime, describeRepeat, describeTimeUntil, isRepeating } from '../utils/alarms';
+import { alarmAlertTitle, atTime, describeRepeat, describeTimeUntil, isRepeating, messageOn } from '../utils/alarms';
 import { describeSound } from '../utils/alarmSounds';
 import { describeMission } from '../utils/missions';
 import { NEXT_ALARM_LINK, morningAlarmFor } from '../utils/morningAlarm';
@@ -60,6 +61,11 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
   const use24 = useSettingsStore(s => s.use24HourTime);
   const [now, setNow] = useState(() => new Date());
   const [changing, setChanging] = useState(false);
+  const [writing, setWriting] = useState(false);
+  // What is in the message field; `saved` is what it opened with.
+  const [note, setNote] = useState<{ text: string; detail: string | null }>({ text: '', detail: null });
+  // For a morning with no alarm yet: the message the new one will get.
+  const [newNote, setNewNote] = useState<{ text: string; detail: string | null }>({ text: '', detail: null });
   const [time, setTime] = useState(() => new Date(2000, 0, 1, 7, 0));
   const [scope, setScope] = useState<Scope>('once');
   // The mission a new one-off alarm is made with, or the one a changed alarm keeps.
@@ -79,6 +85,8 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
     const seed = m.ring?.at ?? m.next?.at ?? null;
     setTime(new Date(2000, 0, 1, seed?.getHours() ?? 7, seed?.getMinutes() ?? 0));
     setChanging(false);
+    setWriting(false);
+    setNewNote({ text: '', detail: null });
     setScope('once');
     // The ringing alarm's own mission, or with none that morning the next
     // alarm's, so a one-off filled in for it asks the same thing.
@@ -99,21 +107,38 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
 
   const keep = () => settle();
 
+  const shownNote = ring ? messageOn(ring.alarm, ring.at) : null;
+  const openMessage = () => {
+    haptics.tap();
+    setNote(ring ? { text: shownNote?.text ?? '', detail: shownNote?.detail ?? null } : newNote);
+    setWriting(true);
+  };
+  const saveMessage = () => {
+    haptics.tap();
+    if (!ring) {
+      setNewNote(note);
+    } else if (note.text.trim() !== (shownNote?.text ?? '') || note.detail !== (shownNote?.detail ?? null)) {
+      useAlarmStore.getState().setMessage(ring.alarm.id, note.text.trim() ? note : null, morning.date);
+    }
+    setWriting(false);
+  };
+
   const applyChange = () => settle(() => {
     const store = useAlarmStore.getState();
     if (!ring) {
       // No alarm that morning: a one-off with the mission picked here (it
       // starts as the next alarm's) and the sound of the alarm that rings next.
-      store.addOneOffAlarm(chosen, { mission, sound: morning.next?.alarm.sound ?? null });
+      const added = store.addOneOffAlarm(chosen, { mission, sound: morning.next?.alarm.sound ?? null });
+      if (newNote.text.trim()) store.setMessage(added.id, newNote, morning.date);
       return;
     }
     const alarm = ring.alarm;
     if (!isRepeating(alarm)) {
-      store.saveAlarm({ ...alarm, hour: chosen.getHours(), minute: chosen.getMinutes(), mission });
+      store.saveAlarm({ ...alarm, hour: chosen.getHours(), minute: chosen.getMinutes(), mission, message: undefined });
     } else if (scope === 'once') {
       store.setOverride(alarm.id, morning.date, chosen.getHours(), chosen.getMinutes());
     } else {
-      store.saveAlarm({ ...alarm, hour: chosen.getHours(), minute: chosen.getMinutes(), mission });
+      store.saveAlarm({ ...alarm, hour: chosen.getHours(), minute: chosen.getMinutes(), mission, message: undefined });
     }
   });
 
@@ -143,16 +168,37 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
   return (
     <CardSheet name="TomorrowAlarmSheet" visible={visible} controller={card} onRequestClose={() => dismiss()}>
       <View style={styles.header}>
-        {changing && ring
-          ? <SheetHeaderButton label="Back" role="cancel" onPress={() => setChanging(false)} minWidth={56} />
+        {writing || (changing && ring)
+          ? <SheetHeaderButton label="Back" role="cancel" onPress={() => { setWriting(false); setChanging(false); }} minWidth={56} />
           : <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={() => dismiss()} minWidth={56} />}
         <Text style={styles.title}>Tomorrow’s alarm</Text>
         <View style={styles.headerSpacer} />
       </View>
       <Text style={styles.day}>{dayLabel}</Text>
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.body} bounces={false}>
-        {ring && !changing && (
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.body} bounces={false} keyboardShouldPersistTaps="handled">
+        {writing && (
+          <View style={styles.message}>
+            <Text style={styles.missionLabel}>Message</Text>
+            <AlarmMessageFields
+              text={note.text}
+              detail={note.detail}
+              onChange={(text, detail) => setNote({ text, detail })}
+              day={morning.date}
+              dayName="tomorrow"
+              excludeTaskId={task.id}
+            />
+            <HelpText style={styles.note}>
+              {(ring ? ring.alarm.mission : mission) ? 'Shows on the wake-up screen tomorrow only.' : 'Shows on the alarm tomorrow only.'}
+            </HelpText>
+            {ring?.alarm.message && ring.alarm.message.date === null && (
+              <Text style={styles.note}>This replaces the message the alarm shows every time.</Text>
+            )}
+            <Primary label={BUTTON_LABEL.done} onPress={saveMessage} styles={styles} />
+          </View>
+        )}
+
+        {ring && !changing && !writing && (
           <>
             <Text style={styles.hero} accessibilityRole="header">{clock(ring.at)}</Text>
             <Text style={styles.until}>Rings {describeTimeUntil(ring.at, now)}</Text>
@@ -169,13 +215,14 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
                   <Text style={styles.factSide}>{describeSound(ring.alarm.sound, imported)}</Text>
                 </View>
               )}
+              <MessageRow text={shownNote?.text ?? ''} onPress={openMessage} divided styles={styles} colors={colors} />
             </View>
             <Primary label={`Keep ${clock(ring.at)}`} onPress={keep} styles={styles} />
             <Secondary label="Change time" onPress={() => { haptics.tap(); setChanging(true); }} styles={styles} />
           </>
         )}
 
-        {ring && changing && (
+        {ring && changing && !writing && (
           <>
             {wheel}
             {repeating && (
@@ -192,7 +239,7 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
           </>
         )}
 
-        {!ring && (
+        {!ring && !writing && (
           <>
             <Text style={styles.none}>No alarm</Text>
             {morning.next && (
@@ -203,6 +250,9 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
             {wheel}
             <Text style={styles.missionLabel}>Mission</Text>
             <MissionPicker value={mission} onChange={setMission} />
+            <View style={styles.facts}>
+              <MessageRow text={newNote.text} onPress={openMessage} styles={styles} colors={colors} />
+            </View>
             <Primary label={`Ring at ${clock(chosen)} ${format(morning.date, 'EEE')}`} onPress={applyChange} styles={styles} />
             <Secondary label="Leave it off" onPress={keep} styles={styles} />
             <HelpText style={styles.note}>A new alarm rings once, then deletes itself.</HelpText>
@@ -212,6 +262,29 @@ export function TomorrowAlarmSheet({ visible, task, onSettled, onClose }: Props)
         {footer && <Text style={styles.footer}>{footer}</Text>}
       </ScrollView>
     </CardSheet>
+  );
+}
+
+/** The card's way into the message: what it says, or an offer to add one. */
+function MessageRow({ text, onPress, divided = false, styles, colors }: {
+  text: string;
+  onPress: () => void;
+  divided?: boolean;
+  styles: ReturnType<typeof makeStyles>;
+  colors: Colors;
+}) {
+  return (
+    <TouchableOpacity
+      style={[styles.fact, divided && styles.factDivider]}
+      onPress={onPress}
+      activeOpacity={interaction.activeOpacity}
+      accessibilityRole="button"
+      accessibilityLabel={text ? `Change the message, ${text}` : 'Add a message'}
+    >
+      <Ionicons name="chatbubble-outline" size={iconSize.sm} color={colors.accentText} />
+      <Text style={styles.factMain} numberOfLines={2}>{text || 'Add a message'}</Text>
+      <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
+    </TouchableOpacity>
   );
 }
 
@@ -240,6 +313,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   title: { flex: 1, textAlign: 'center', color: colors.text, fontSize: font.lg, fontWeight: fontWeight.semibold },
   day: { textAlign: 'center', color: colors.textSecondary, fontSize: font.md, marginTop: spacing.xxs },
   scroll: { flexGrow: 0, flexShrink: 1 },
+  message: { paddingTop: spacing.xs },
   missionLabel: {
     ...fieldLabel(colors),
     marginTop: spacing.sm,

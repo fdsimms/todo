@@ -8,6 +8,9 @@ import { SheetHeader } from './SheetHeader';
 import { SheetHeaderButton } from './SheetHeaderButton';
 import { TextField } from './TextField';
 import { MissionPicker } from './MissionPicker';
+import { AlarmMessageFields } from './AlarmMessageFields';
+import { SegmentedControl, type SegmentOption } from './SegmentedControl';
+import { format } from 'date-fns/format';
 import { SavedFocusEditorSheet } from './SavedFocusEditorSheet';
 import { PillGroup, type PillGroupOption } from './PillGroup';
 import { HelpText } from './HelpText';
@@ -21,7 +24,7 @@ import { useAlarmStore } from '../store/useAlarmStore';
 import { useSavedFocusStore } from '../store/useSavedFocusStore';
 import { describeFilter } from '../utils/savedFocus';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { describeRepeat } from '../utils/alarms';
+import { describeRepeat, nextFireAt, scheduleFields } from '../utils/alarms';
 import { soundChoiceFrom } from '../utils/alarmSounds';
 import { MISSION_GIVE_UP_HOLD_MS, MISSION_RING_SPACING_SECONDS } from '../utils/missions';
 import { confirmDiscard } from '../utils/confirmDiscard';
@@ -49,23 +52,39 @@ interface Draft {
   savedFocusId: string | null;
   sound: string | null;
   soundPool: string[];
+  messageText: string;
+  messageDetail: string | null;
+  /** For the next ring only; a repeating alarm can keep one for every ring. */
+  messageOnce: boolean;
 }
+
+const MESSAGE_WHEN: SegmentOption<'once' | 'always'>[] = [
+  { value: 'once', label: 'Next time only' },
+  { value: 'always', label: 'Every time' },
+];
 
 function draftFor(alarm: Alarm | null): Draft {
   if (alarm) {
     return {
       hour: alarm.hour, minute: alarm.minute, label: alarm.label, repeatDays: alarm.repeatDays,
       mission: alarm.mission, savedFocusId: alarm.savedFocusId, sound: alarm.sound, soundPool: alarm.soundPool,
+      messageText: alarm.message?.text ?? '', messageDetail: alarm.message?.detail ?? null,
+      messageOnce: alarm.message ? alarm.message.date !== null : true,
     };
   }
-  return { hour: 7, minute: 0, label: '', repeatDays: [], mission: null, savedFocusId: null, sound: null, soundPool: [] };
+  return { hour: 7, minute: 0, label: '', repeatDays: [], mission: null, savedFocusId: null, sound: null, soundPool: [], messageText: '', messageDetail: null, messageOnce: true };
 }
+
+const messageChanged = (a: Draft, b: Draft) =>
+  a.messageText.trim() !== b.messageText.trim() || a.messageDetail !== b.messageDetail
+  || (a.messageText.trim() !== '' && a.messageOnce !== b.messageOnce);
 
 /** What differs between two drafts, in the editor's own words. Empty when nothing does. */
 const changedDraft = (a: Draft, b: Draft) => changedList([
   ['time', a.hour !== b.hour || a.minute !== b.minute],
   ['label', a.label.trim() !== b.label.trim()],
   ['repeat days', [...a.repeatDays].sort().join() !== [...b.repeatDays].sort().join()],
+  ['message', messageChanged(a, b)],
   ['mission', JSON.stringify(a.mission) !== JSON.stringify(b.mission)],
   ['focus session', a.savedFocusId !== b.savedFocusId],
   ['sound', a.sound !== b.sound || a.soundPool.join() !== b.soundPool.join()],
@@ -111,6 +130,14 @@ export function AlarmEditorSheet({ visible, alarm, onClose }: Props) {
 
   const patch = (next: Partial<Draft>) => setDraft(d => ({ ...d, ...next }));
   const time = new Date(2000, 0, 1, draft.hour, draft.minute);
+  // The morning the alarm as drafted next rings, whose events and tasks the
+  // message can be filled from. Kept as a day key so the date object is stable.
+  const nextRing = nextFireAt({
+    ...(alarm ?? { override: null, skippedOn: null }),
+    ...scheduleFields(draft.hour, draft.minute, draft.repeatDays, new Date()),
+  } as Alarm, new Date()) ?? new Date();
+  const ringDayMs = new Date(nextRing.getFullYear(), nextRing.getMonth(), nextRing.getDate()).getTime();
+  const ringDay = useMemo(() => new Date(ringDayMs), [ringDayMs]);
   const dayOrder = [0, 1, 2, 3, 4, 5, 6].map(i => (i + weekStartsOn) % 7);
 
   const handleCancel = () => {
@@ -124,7 +151,12 @@ export function AlarmEditorSheet({ visible, alarm, onClose }: Props) {
 
   const handleSave = () => {
     haptics.success();
-    useAlarmStore.getState().saveAlarm({ id: alarm?.id, ...draft });
+    const { messageText, messageDetail, messageOnce, ...rest } = draft;
+    // Left out when untouched, so a message for one morning keeps that morning.
+    const message = messageChanged(draft, opened)
+      ? { text: messageText, detail: messageDetail, once: messageOnce }
+      : undefined;
+    useAlarmStore.getState().saveAlarm({ id: alarm?.id, ...rest, message });
     onClose();
   };
 
@@ -183,6 +215,30 @@ export function AlarmEditorSheet({ visible, alarm, onClose }: Props) {
               maxLength={60}
               accessibilityLabel="Alarm label"
             />
+          </View>
+
+          <Text style={styles.label}>Message</Text>
+          <View style={styles.card}>
+            <AlarmMessageFields
+              text={draft.messageText}
+              detail={draft.messageDetail}
+              onChange={(messageText, messageDetail) => patch({ messageText, messageDetail })}
+              day={ringDay}
+              dayName={format(ringDay, 'EEEE')}
+            />
+            {draft.repeatDays.length > 0 && draft.messageText.trim() !== '' && (
+              <View style={styles.when}>
+                <SegmentedControl
+                  options={MESSAGE_WHEN}
+                  value={draft.messageOnce ? 'once' : 'always'}
+                  onChange={v => patch({ messageOnce: v === 'once' })}
+                  surface="card"
+                />
+              </View>
+            )}
+            <HelpText style={[styles.hint, styles.focusHint]}>
+              {draft.mission ? 'Shows on the wake-up screen and on the alarm.' : 'Shows on the alarm when it rings.'}
+            </HelpText>
           </View>
 
           <View style={styles.labelRow}>
@@ -293,6 +349,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   labelRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   repeatValue: { color: colors.accentText, fontSize: font.sm, marginRight: spacing.md },
   input: { color: colors.text, fontSize: font.md, minHeight: 24, padding: 0 },
+  when: { marginTop: spacing.smd },
   days: { flexDirection: 'row', justifyContent: 'space-between' },
   day: {
     width: 38,

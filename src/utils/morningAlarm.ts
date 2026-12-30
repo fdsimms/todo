@@ -1,5 +1,5 @@
 import type { Alarm, AlarmOverride, AlarmSoundFile } from '../types';
-import { alarmMissionLine, alarmSubtitle, atTime, calendarKey, describeRingDay, describeTimeUntil, isRepeating, nextFireAt, repeatingRingOn, shortRepeatLabel, skippedRing } from './alarms';
+import { alarmMissionLine, alarmSubtitle, atTime, calendarKey, describeRingDay, describeTimeUntil, isRepeating, messageOn, nextFireAt, repeatingRingOn, shortRepeatLabel, skippedRing } from './alarms';
 import { describeMission } from './missions';
 import { describeSoundChoice } from './alarmSounds';
 import { logicalDayStart } from './clockTime';
@@ -149,6 +149,8 @@ export interface AlarmCard {
   mission: string | null;
   /** The sound chosen, or null for the system's. */
   sound: string | null;
+  /** The message on the next ring, or null for none. */
+  message: string | null;
   notes: AlarmCardNote[];
 }
 
@@ -184,6 +186,7 @@ export function alarmCard(
     once: repeating ? null : alarmSubtitle({ ...alarm, label: '' }, now),
     mission: alarmMissionLine(alarm, now),
     sound: alarm.sound !== null || alarm.soundPool.length >= 2 ? describeSoundChoice(alarm.sound, alarm.soundPool, imported) : null,
+    message: next ? messageOn(alarm, next)?.text ?? null : null,
     notes,
   };
 }

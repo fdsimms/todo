@@ -1309,6 +1309,8 @@ export function seedDemoData(): void {
   // Reminders screen shows what one looks like. Through the store, which puts
   // nothing on the device in demo mode (syncAlarmToDevice).
   useAlarmStore.getState().saveAlarm({
+    // Written in the sky while the pushups are counted, and on the alarm.
+    message: { text: 'Bring the passport', detail: null, once: true },
     label: 'Wake up',
     hour: 7,
     minute: 0,

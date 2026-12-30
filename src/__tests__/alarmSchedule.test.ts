@@ -35,6 +35,7 @@ function alarm(over: Partial<Alarm> = {}): Alarm {
     id: 'a1', label: 'Wake up', hour: 7, minute: 0, repeatDays: [1, 2, 3, 4, 5], fireAt: null, enabled: true,
     mission: { kind: 'pushups', count: 20 }, savedFocusId: null, quick: false, armedAt: NOW.toISOString(), missionDoneAt: null,
     missionGaveUp: false, sound: null, soundPool: [], soundRolledAt: null, override: null, skippedOn: null,
+    message: null,
     createdAt: NOW.toISOString(), ...over,
   };
 }
@@ -205,5 +206,34 @@ describe('removeAlarmFromDevice', () => {
     expect(cancelNativeAlarm).toHaveBeenCalledWith(alarmNativeUuid('a1'));
     expect(completeNativeMission).toHaveBeenCalledWith('alarm:a1');
     expect(disarmNativeMissionBackups).toHaveBeenCalledWith('alarm:a1');
+  });
+});
+
+describe('an alarm with a message', () => {
+  const thursday = { text: 'Dentist', detail: '9:00 AM', date: '2026-10-15' };
+
+  it('says it on the one day it is for, and rings the other days as usual', async () => {
+    await syncAlarmToDevice(alarm({ mission: null, message: thursday }), NOW);
+    expect(scheduleWeeklyNativeAlarm).toHaveBeenCalledWith(
+      alarmNativeUuid('a1'), 7, 0, [1, 2, 3, 5], 'Wake up', null, null);
+    expect(scheduleNativeAlarm).toHaveBeenCalledWith(
+      alarmNativeUuid('a1:message'), new Date(2026, 9, 15, 7), '9:00 AM Dentist', null, null);
+    expect(scheduleNativeAlarm).toHaveBeenCalledWith(
+      alarmNativeUuid('a1:message-fallback'), new Date(2026, 9, 22, 7), 'Wake up', null, null);
+  });
+
+  it('says it on a one-night time without a second ring', async () => {
+    const override = { date: '2026-10-15', hour: 6, minute: 0 };
+    await syncAlarmToDevice(alarm({ mission: null, message: thursday, override }), NOW);
+    expect(scheduleNativeAlarm).toHaveBeenCalledWith(
+      alarmNativeUuid('a1:override'), new Date(2026, 9, 15, 6), '9:00 AM Dentist', null, null);
+    expect(scheduleNativeAlarm).not.toHaveBeenCalledWith(
+      alarmNativeUuid('a1:message'), expect.anything(), expect.anything(), expect.anything(), null);
+  });
+
+  it('keeps one for every ring on the weekly schedule', async () => {
+    await syncAlarmToDevice(alarm({ mission: null, message: { text: 'Stretch', detail: null, date: null } }), NOW);
+    expect(scheduleWeeklyNativeAlarm).toHaveBeenCalledWith(
+      alarmNativeUuid('a1'), 7, 0, [1, 2, 3, 4, 5], 'Stretch', null, null);
   });
 });

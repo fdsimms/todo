@@ -19,7 +19,7 @@ import { useSheetSubject } from '../hooks/useSheetSubject';
 import { requestDismissAllSheets } from '../utils/sheetModal';
 import { animateLayout } from '../utils/layoutAnimation';
 import { asksOnCompletion } from '../utils/deliverables';
-import { missedMissionRing } from '../utils/alarms';
+import { messageOn, missedMissionRing, previousFireAt } from '../utils/alarms';
 import { armAlarmMissionBackups } from '../utils/alarmSchedule';
 import { taskById as findTaskById } from '../utils/taskRows';
 import {
@@ -216,6 +216,9 @@ export function AlarmMissionHost() {
     if (activeKey !== null && current === null && ready) useMissionStore.getState().hide();
   }, [activeKey, current, ready]);
   const shown = useSheetSubject(current);
+  const shownAlarm = shown?.source === 'alarm' ? alarms.find(a => a.id === shown.id) : undefined;
+  const rang = shownAlarm ? previousFireAt(shownAlarm, new Date()) : null;
+  const shownMessage = shownAlarm && rang ? messageOn(shownAlarm, rang) : null;
 
   // Opening gives the person `MISSION_IDLE_SECONDS` to get into position
   // before the next ring. A ring already sounding is left to sound (the push
@@ -298,6 +301,7 @@ export function AlarmMissionHost() {
           visible={current !== null}
           mission={shown.mission}
           title={shown.title}
+          message={shownMessage}
           subjectKey={shown.key}
           doneNote={shown.source === 'task' ? `${shown.title} is checked off.` : 'The alarm is off.'}
           onDone={() => finish(shown, false)}

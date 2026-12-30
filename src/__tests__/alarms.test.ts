@@ -27,6 +27,8 @@ import {
   skippableRing,
   skippedRing,
   sortAlarms,
+  messageOn,
+  ringTitle,
 } from '../utils/alarms';
 import { taskAlarmUuid } from '../utils/alarmChain';
 
@@ -51,7 +53,7 @@ function alarm(over: Partial<Alarm> = {}): Alarm {
     sound: null,
     soundPool: [],
     soundRolledAt: null,
-    override: null, skippedOn: null,
+    override: null, skippedOn: null, message: null,
     createdAt: new Date(2026, 9, 1).toISOString(),
     ...over,
   };
@@ -329,5 +331,16 @@ describe('skip next', () => {
     expect(skippedRing(evening({ skippedOn: '2026-10-14', enabled: false }), NOW)).toBeNull();
     expect(isSkipSpent('2026-10-14', new Date(2026, 9, 14, 23, 59))).toBe(false);
     expect(isSkipSpent('2026-10-14', new Date(2026, 9, 15, 0, 0))).toBe(true);
+  });
+});
+
+describe('ringTitle', () => {
+  const at = new Date(2026, 9, 15, 7);
+
+  it('is the message on the day it is for, and the name otherwise', () => {
+    const a = alarm({ label: 'Wake up', message: { text: 'Dentist', detail: '9:00 AM', date: '2026-10-15' } });
+    expect(ringTitle(a, at)).toBe('9:00 AM Dentist');
+    expect(ringTitle(a, new Date(2026, 9, 16, 7))).toBe('Wake up');
+    expect(messageOn(a, new Date(2026, 9, 16, 7))).toBeNull();
   });
 });

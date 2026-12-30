@@ -202,7 +202,7 @@ function halton(i: number, base: number): number {
  * where the sun travels, since a star behind it is a pushup left that nobody
  * can see.
  */
-export function starField(count: number, layout: SceneLayout): Star[] {
+export function starField(count: number, layout: SceneLayout, clearTop = false): Star[] {
   const size = starSize(count);
   const margin = size / 2 + 8;
   const clear = layout.radius * 1.1 + size / 2;
@@ -212,7 +212,43 @@ export function starField(count: number, layout: SceneLayout): Star[] {
     const x = margin + halton(i, 2) * (layout.width - margin * 2);
     const y = layout.skyTop + margin + halton(i, 3) * (layout.horizon - layout.skyTop - margin * 2);
     if (Math.abs(x - layout.sunX) < clear && y > sunTop) continue;
+    // With a message up, the middle of the sky above the sun is its.
+    if (clearTop && Math.abs(x - layout.sunX) < layout.width * 0.42 && y < layout.restY) continue;
     stars.push({ x: Math.round(x), y: Math.round(y) });
   }
   return stars;
+}
+
+/**
+ * Where the message an alarm wakes you to goes (`PushupMessage`): in the
+ * middle of the sky while the instructions are up, and above the sun once it
+ * has risen.
+ */
+export function messageBand(layout: SceneLayout, risen: boolean): { top: number; height: number } {
+  const height = risen
+    ? layout.restY - layout.radius * 1.2 - layout.skyTop
+    : (layout.horizon - layout.skyTop) * 0.75;
+  return { top: layout.skyTop, height: Math.round(Math.max(44, height)) };
+}
+
+export interface BurstStar {
+  /** From the center of the burst. */
+  x: number;
+  y: number;
+  size: number;
+  /** Which of the burst's colors it is. */
+  color: number;
+}
+
+/**
+ * The stars of one of the bursts a counted rep sets off (`PushupBurst`): spread
+ * all the way round, none past `radius`, the same every time.
+ */
+export function burstStars(count: number, radius: number): BurstStar[] {
+  return Array.from({ length: count }, (_, i) => {
+    const angle = ((i + halton(i + 1, 2) * 0.6) / count) * Math.PI * 2;
+    const size = 14 + halton(i + 1, 5) * 22;
+    const out = (radius - size / 2) * (0.5 + 0.5 * halton(i + 1, 3));
+    return { x: Math.cos(angle) * out, y: Math.sin(angle) * out, size, color: i % 3 };
+  });
 }

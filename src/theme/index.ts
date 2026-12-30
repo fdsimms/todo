@@ -602,6 +602,14 @@ export const pushupSky = {
   /** The part of the horizon still lit: the time before the alarm sounds again. */
   fuse: '#FFD07A',
   fuseLate: '#FF7A6E',
+  /** The bursts a counted rep sets off: the sun's own stars, then three fireworks. */
+  bursts: [
+    ['#FFFFFF', '#FFD07A', MARIGOLD],
+    ['#FF7A9E', '#FFFFFF', '#FF7A9E'],
+    ['#8FE3DA', '#FFFFFF', '#8FE3DA'],
+    ['#FFD07A', '#B6CAFF', '#FFD07A'],
+  ],
+  flash: '#FFD07A',
   /** Where the header turns from white to ink. `daylight` keeps the sky itself clear of it. */
   inkFrom: 0.63,
 } as const;

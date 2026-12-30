@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Alarm, AlarmMission, AlarmSoundFile } from '../types';
 import { dbDeleteAlarm, dbGetAlarms, dbGetSetting, dbSaveAlarm, dbSetSetting } from '../db/database';
 import { generateId } from '../utils/id';
-import { calendarKey, isRepeating, isSkipSpent, isSpent, quickAlarmFields, repeatingRingOn, scheduleFields, skippableRing, soundOwesReroll } from '../utils/alarms';
+import { calendarKey, isRepeating, isSkipSpent, isSpent, nextFireAt, quickAlarmFields, repeatingRingOn, scheduleFields, skippableRing, soundOwesReroll } from '../utils/alarms';
 import { isOverrideSpent, overrideFor } from '../utils/morningAlarm';
 import { normalizeMission } from '../utils/missions';
 import {
@@ -45,6 +45,26 @@ export interface AlarmInput extends Partial<AlarmSetup> {
   hour: number;
   minute: number;
   repeatDays: number[];
+  /** Absent keeps an edited alarm's, null clears it. */
+  message?: AlarmMessageInput | null;
+}
+
+/** A message as it is typed or picked; the store works out which date it is for. */
+export interface AlarmMessageInput {
+  text: string;
+  detail: string | null;
+  /** For the next ring only, rather than every ring. A one-off alarm is always that. */
+  once: boolean;
+}
+
+/**
+ * The stored message for what was typed: trimmed, null when empty, and dated
+ * for `day` when it is for one ring.
+ */
+function messageFor(input: AlarmMessageInput, day: Date | null): Alarm['message'] {
+  const text = input.text.trim();
+  if (!text) return null;
+  return { text, detail: input.detail, date: day ? calendarKey(day) : null };
 }
 
 export type ImportSoundResult =
@@ -133,6 +153,11 @@ interface AlarmStore {
   rerollSounds: (now?: Date, random?: () => number) => void;
   setEnabled: (id: string, enabled: boolean, now?: Date) => void;
   /**
+   * Sets or clears an alarm's message. `day` is the one morning it is for, null
+   * for every ring; a one-off alarm's is always the day it rings.
+   */
+  setMessage: (id: string, message: { text: string; detail: string | null } | null, day: Date | null) => void;
+  /**
    * Puts `before` back after a switch, for the toast's Undo. Only when the
    * alarm is still exactly what that switch wrote (`after`): anything done to
    * it since (an edit, a skip) is newer than the switch and is not overwritten.
@@ -206,8 +231,17 @@ export const useAlarmStore = create<AlarmStore>((set, get) => ({
       override: null,
       // Skipping today is a choice about one ring, not the time or the days, so editing the rest of the alarm keeps it.
       skippedOn: input.repeatDays.length > 0 ? existing?.skippedOn ?? null : null,
+      message: existing?.message ?? null,
       createdAt: existing?.createdAt ?? now.toISOString(),
     };
+    const ring = nextFireAt(alarm, now);
+    if (input.message !== undefined) {
+      const once = input.message !== null && (input.message.once || !isRepeating(alarm));
+      alarm.message = input.message ? messageFor(input.message, once ? ring : null) : null;
+    } else if (alarm.message && !isRepeating(alarm)) {
+      // A one-off moved to another day takes its message with it.
+      alarm.message = { ...alarm.message, date: ring ? calendarKey(ring) : alarm.message.date };
+    }
     write(alarm);
     set({ alarms: existing ? get().alarms.map(a => (a.id === alarm.id ? alarm : a)) : [...get().alarms, alarm] });
     return alarm;
@@ -228,6 +262,7 @@ export const useAlarmStore = create<AlarmStore>((set, get) => ({
       missionGaveUp: false,
       override: null,
       skippedOn: null,
+      message: null,
       createdAt: now.toISOString(),
     };
     write(alarm);
@@ -326,6 +361,15 @@ export const useAlarmStore = create<AlarmStore>((set, get) => ({
     set({ alarms: get().alarms.map(a => (a.id === id ? alarm : a)) });
   },
 
+  setMessage(id, message, day) {
+    const current = get().alarms.find(a => a.id === id);
+    if (!current) return;
+    const target = isRepeating(current) ? day : current.fireAt ? new Date(current.fireAt) : day;
+    const alarm: Alarm = { ...current, message: message ? messageFor({ ...message, once: target !== null }, target) : null };
+    write(alarm);
+    set({ alarms: get().alarms.map(a => (a.id === id ? alarm : a)) });
+  },
+
   restoreAfterSwitch(before, after) {
     if (get().alarms.find(a => a.id === before.id) !== after) return false;
     write(before);
@@ -372,12 +416,14 @@ export const useAlarmStore = create<AlarmStore>((set, get) => ({
 
   clearSpentOverrides(now = new Date()) {
     const spent = get().alarms.filter(a =>
-      (a.override && isOverrideSpent(a.override, now)) || (a.skippedOn && isSkipSpent(a.skippedOn, now)));
+      (a.override && isOverrideSpent(a.override, now)) || (a.skippedOn && isSkipSpent(a.skippedOn, now))
+      || (a.message?.date && isSkipSpent(a.message.date, now)));
     if (spent.length === 0) return;
     const cleared = new Map(spent.map(a => [a.id, {
       ...a,
       override: a.override && isOverrideSpent(a.override, now) ? null : a.override,
       skippedOn: a.skippedOn && isSkipSpent(a.skippedOn, now) ? null : a.skippedOn,
+      message: a.message?.date && isSkipSpent(a.message.date, now) ? null : a.message,
     }]));
     for (const alarm of cleared.values()) write(alarm);
     set({ alarms: get().alarms.map(a => cleared.get(a.id) ?? a) });
@@ -420,6 +466,7 @@ export const useAlarmStore = create<AlarmStore>((set, get) => ({
       missionGaveUp: false,
       override: null,
       skippedOn: null,
+      message: null,
       createdAt: now.toISOString(),
     };
     write(alarm);

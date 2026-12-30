@@ -1407,6 +1407,7 @@ describe('dbInsertTask + rowToTask round-trip', () => {
       soundPool: ['custom:snd1', 'chime'], soundRolledAt: '2026-10-14T07:00:00.000Z',
       override: { date: '2026-10-26', hour: 6, minute: 30 },
       skippedOn: '2026-10-28',
+      message: { text: 'Bring the passport', detail: null, date: '2026-10-26' },
       createdAt: '2026-10-14T07:00:00.000Z',
     };
     dbSaveAlarm(alarm);
