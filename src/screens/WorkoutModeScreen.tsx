@@ -1,4 +1,4 @@
-// Workout mode: the live session, with one exercise open and the rest a row each, then a
+// Workout mode: the live session, with every exercise on one page, then a
 // summary to save it from. One component holding most of the file, so grep a landmark
 // rather than reading it start to finish:
 //
@@ -10,8 +10,8 @@
 //   ScreenAwake             the keep-awake helper
 //   makeStyles              styles, at the bottom
 //
-// Drawn elsewhere, in src/components: the header (WorkoutModeHeader), a folded exercise
-// (WorkoutExerciseRow), the suggested load (WorkoutSuggestion) and the rest (WorkoutRestBar).
+// Drawn elsewhere, in src/components: the header (WorkoutModeHeader), one marked done
+// (WorkoutDoneRow), the suggested load (WorkoutSuggestion) and the rest (WorkoutRestBar).
 //
 // The rules (what's next, what a tick does, what finishing writes) live in
 // src/utils/workoutSession.ts, the suggested next load in
@@ -39,7 +39,8 @@ import { CheckPop } from '../components/CheckPop';
 import { RecordPop } from '../components/RecordPop';
 import { InlineAction } from '../components/InlineAction';
 import { InkButton } from '../components/InkButton';
-import { WorkoutExerciseRow } from '../components/WorkoutExerciseRow';
+import { WorkoutDoneRow } from '../components/WorkoutDoneRow';
+import { RotatingChevron } from '../components/RotatingChevron';
 import { EmptyNote } from '../components/EmptyNote';
 import { TextField } from '../components/TextField';
 import { HelpText } from '../components/HelpText';
@@ -104,10 +105,10 @@ import { exerciseProposal, type ExerciseProposal } from '../utils/workoutProposa
 import { applyProposal, liveProposal } from '../utils/workoutProposalApply';
 import { MUSCLE_LABELS, WORKOUT_EFFORT, formatRestSeconds, formatWeightNumber } from '../utils/workoutData';
 import {
-  finishPlan, formatSetLine, exerciseBlocks, headlineSet, matchPreviousByPosition, movedExerciseOrder, movedUpNextOrder, movedWithinSuperset, nextSet, previousBadge,
+  finishPlan, formatSetLine, exerciseBlocks, matchPreviousByPosition, movedExerciseOrder, movedUpNextOrder, movedWithinSuperset, nextSet, previousBadge,
   columnLabel, fieldLabel, sessionExercises, sessionSummary, setBadge, setFieldsFor, setLabels, setName, valuesFromLastDone,
   type SetField,
-  ALL_RESTS_OFF_KEY, openExerciseId, withGroupDone, restSecondsFor, restsAreOff, supersetColor, supersetColorIndexes, supersetGroup,
+  ALL_RESTS_OFF_KEY, collapsedSetFacts, partitionDone, withGroupDone, restSecondsFor, restsAreOff, supersetColor, supersetColorIndexes, supersetGroup,
 } from '../utils/workoutSession';
 import { tickSet, type TickValues } from '../utils/workoutTick';
 import type { SessionExercise } from '../utils/workoutSession';
@@ -203,12 +204,12 @@ const NOTE_PLACEHOLDER: Record<NoteKind, string> = {
 };
 
 /**
- * Workout mode, modelled on cook mode: the screen kept awake, one exercise at
- * a time, the controls that matter in reach without aiming.
+ * Workout mode, modelled on cook mode: the screen kept awake, the controls that
+ * matter in reach without aiming.
  *
- * - **One exercise is open, sets first; the others are a row each.** Tapping a
- *   row opens it in place of the one that was, and "Mark done" opens the next
- *   (`openExerciseId`). A superset opens whole.
+ * - **Every exercise is open, sets first** (the owner's choice, 30 December 2026,
+ *   over one open with the rest a row each). A chevron folds one, and "Mark done"
+ *   moves it to the Done list under the others.
  * - **A tick is the only thing that moves the session.** Checking a set logs
  *   it, may turn the card to a superset partner, and starts the rest
  *   (`tickSet`, which the Lock Screen's "Done set" calls too). The rest running
@@ -300,14 +301,17 @@ export function WorkoutModeScreen() {
   const candidatesFor = (exerciseId: string, taken: readonly string[] = exercises.map(e => e.exerciseId)) =>
     gymSwapCandidates(exerciseRows, exerciseId, gym, taken, doneHere, alternateOf(exerciseId));
 
-  // ==== screen state: which exercise is open, which set's menu is up ====
-  // Exercises marked done by hand, and the one that is open. Both are kept for the whole
+  // ==== screen state: what is folded or done, which set's menu is up ====
+  // Exercises folded by hand, and exercises marked done. Both are kept for the whole
   // session, through leaving this page and coming back (the page unmounts, so they live in
   // `useWorkoutModeStore`), start over for a different session, and are never saved with it.
+  const collapsed = useWorkoutModeStore(s => s.collapsed);
+  const collapsedIds = session && collapsed?.sessionId === session.id ? collapsed.ids : NONE_DONE;
   const doneMarks = useWorkoutModeStore(s => s.done);
   const doneIds = session && doneMarks?.sessionId === session.id ? doneMarks.ids : NONE_DONE;
-  const opened = useWorkoutModeStore(s => s.opened);
-  const openId = openExerciseId(exercises, doneIds, session && opened?.sessionId === session.id ? opened.exerciseId : null);
+  const { done: doneExercises } = partitionDone(exercises, doneIds);
+  // The exercise last acted on, which is the one a swap from the picker replaces.
+  const [viewedId, setViewedId] = useState<string | null>(null);
   // The set whose type popover is open, and where it opens from (the set button's touch).
   const [openSetId, setOpenSetId] = useState<string | null>(null);
   // The set whose record badge plays its entrance: the one just ticked into a record (RecordPop).
@@ -371,44 +375,34 @@ export function WorkoutModeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.id]);
 
-  /** Opens an exercise in place of the one that is. */
-  const showExercise = (exerciseId: string) => {
-    if (!session) return;
-    useWorkoutModeStore.getState().setOpened(session.id, exerciseId);
-  };
+  const viewed = exercises.find(e => e.exerciseId === viewedId) ?? exercises[0] ?? null;
 
-  // A tick made outside the page (the Lock Screen's "Done set") opens its exercise
-  // the way a tick here does.
+  // A tick made outside the page (the Lock Screen's "Done set") brings its exercise
+  // into view. On a cold open that is before anything is laid out, so the place is
+  // held until the block reports where it is (`onBlockLayout`).
+  const blockY = useRef(new Map<string, number>());
+  const scrollToBlock = useRef<string | null>(null);
+  const scrollTo = (y: number) => keyboardScroll.ref.current?.scrollTo({ y: Math.max(0, y), animated: true });
+  const onBlockLayout = (id: string, y: number) => {
+    blockY.current.set(id, y);
+    if (scrollToBlock.current !== id) return;
+    scrollToBlock.current = null;
+    scrollTo(y);
+  };
   const viewRequest = useWorkoutModeStore(s => s.viewRequest);
   useEffect(() => {
-    if (!viewRequest || !session) return;
-    useWorkoutModeStore.getState().setOpened(session.id, viewRequest.exerciseId);
+    if (!viewRequest) return;
+    setViewedId(viewRequest.exerciseId);
     setOpenSetId(null);
+    const id = supersetGroup(exercises, viewRequest.exerciseId)[0]?.exerciseId;
+    if (!id) return;
+    const y = blockY.current.get(id);
+    if (y === undefined) scrollToBlock.current = id;
+    else scrollTo(y);
     // On a request only, not when the session row changes under it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewRequest]);
 
-  const viewed = exercises.find(e => e.exerciseId === openId) ?? null;
-
-  // Opening one exercise folds another, so the page moves under the finger and the one
-  // that opened can be left above the screen. It is scrolled to once it has been laid
-  // out (`onBlockLayout`). Keyed by block, so a superset turning to its partner stays put.
-  const openBlockId = openId === null ? null : supersetGroup(exercises, openId)[0]?.exerciseId ?? null;
-  const scrollToBlock = useRef<{ id: string; animated: boolean } | null>(null);
-  const lastOpenBlock = useRef<string | null>(null);
-  if (openBlockId !== lastOpenBlock.current) {
-    // On arrival the first exercise is already at the top, with what sits above it.
-    if (openBlockId !== null && (lastOpenBlock.current !== null || openBlockId !== exercises[0]?.exerciseId)) {
-      scrollToBlock.current = { id: openBlockId, animated: lastOpenBlock.current !== null };
-    }
-    lastOpenBlock.current = openBlockId;
-  }
-  const onBlockLayout = (id: string, y: number) => {
-    const target = scrollToBlock.current;
-    if (target?.id !== id) return;
-    scrollToBlock.current = null;
-    keyboardScroll.ref.current?.scrollTo({ y: Math.max(0, y), animated: target.animated });
-  };
   // The picker's "Fills a gap" rows: muscles this workout isn't hitting that the person usually does.
   const pickerGaps = useWorkoutGaps({
     open: picking !== null, session: session ?? null, sets, routineName: routine?.name ?? null, gym,
@@ -458,17 +452,19 @@ export function WorkoutModeScreen() {
     typedRef.current.clear();
   };
 
-  const openExercise = (exerciseId: string) => {
+  const toggleCollapsed = (exerciseId: string) => {
+    if (!session) return;
     haptics.tap();
     writeTyped();
     Keyboard.dismiss();
     animateLayout();
-    showExercise(exerciseId);
+    const next = new Set(collapsedIds);
+    if (!next.delete(exerciseId)) next.add(exerciseId);
+    useWorkoutModeStore.getState().setCollapsed(session.id, next);
     setOpenSetId(null);
   };
 
-  // Marking a superset done folds the whole of it, and opens the next exercise with a set to
-  // do (`openExerciseId`). Tapping a done one takes the mark off and opens it again.
+  // Marking a superset's last exercise moves the whole pair, and Reopen moves it back to its planned place.
   const setMarkedDone = (exerciseId: string, done: boolean) => {
     if (!session) return;
     haptics.tap();
@@ -476,7 +472,6 @@ export function WorkoutModeScreen() {
     Keyboard.dismiss();
     animateLayout();
     useWorkoutModeStore.getState().setDone(session.id, withGroupDone(exercises, exerciseId, doneIds, done));
-    if (!done) showExercise(exerciseId);
     setOpenSetId(null);
   };
 
@@ -511,7 +506,7 @@ export function WorkoutModeScreen() {
       haptics.success();
       setRecordPopId(set.id);
     }
-    showExercise(next.showExerciseId);
+    setViewedId(next.showExerciseId);
     setOpenSetId(null);
   };
 
@@ -620,7 +615,7 @@ export function WorkoutModeScreen() {
     const added = useWorkoutStore.getState().addSessionExercise(session.id, exerciseId);
     if (typeof added === 'string') return;
     animateLayout();
-    showExercise(exerciseId);
+    setViewedId(exerciseId);
     setOpenSetId(null);
   };
 
@@ -633,7 +628,7 @@ export function WorkoutModeScreen() {
     if (added.length === 0) return;
     if (asSuperset) for (const id of added.slice(1)) store.joinSessionSuperset(session.id, added[0], id);
     animateLayout();
-    showExercise(added[0]);
+    setViewedId(added[0]);
     setOpenSetId(null);
   };
 
@@ -651,7 +646,7 @@ export function WorkoutModeScreen() {
     haptics.success();
     animateLayout();
     setDescribing(false);
-    if (result.added.length > 0) { showExercise(result.added[0]); setOpenSetId(null); }
+    if (result.added.length > 0) { setViewedId(result.added[0]); setOpenSetId(null); }
     if (result.skipped.length > 0) {
       const names = result.skipped.map(id => catalogExercise(useWorkoutStore.getState().exercises, id)?.name ?? 'An exercise');
       Alert.alert(
@@ -742,7 +737,6 @@ export function WorkoutModeScreen() {
     haptics.success();
     animateLayout();
   };
-  // The exercise that moved stays open: `openId` follows its id.
   // In a superset, `wholeBlock` false swaps it with its partner and leaves the
   // superset where it is; true moves the superset past its neighbour.
   const moveExercise = (exerciseId: string, direction: 'up' | 'down', wholeBlock = true) => {
@@ -780,7 +774,7 @@ export function WorkoutModeScreen() {
     if (typeof moved === 'string') return;
     haptics.success();
     animateLayout();
-    showExercise(toExerciseId);
+    setViewedId(toExerciseId);
     setOpenSetId(null);
     setNoteEdit(null);
   };
@@ -793,7 +787,7 @@ export function WorkoutModeScreen() {
       if (useWorkoutStore.getState().removeSessionExercise(session.id, exercise.exerciseId) !== true) return;
       haptics.success();
       animateLayout();
-      if (neighbor) showExercise(neighbor.exerciseId);
+      if (neighbor) setViewedId(neighbor.exerciseId);
       setOpenSetId(null);
       setNoteEdit(null);
     };
@@ -1022,44 +1016,19 @@ export function WorkoutModeScreen() {
   // Lifted so far, one of the header's facts. Left off until a weighted set is logged.
   const liveVolumeKg = liftVolumeKg(sets, id => catalogExercise(exerciseRows, id)?.kind ?? 'weight_reps') || null;
   const liveBodyweightVolumeKg = sessionBodyweightVolumeKg(sets, exerciseRows, session?.bodyweightKg) || null;
-  const openBlock = openId === null ? [] : supersetGroup(exercises, openId);
-  const upNextId = nextSet(openBlock.flatMap(e => e.sets))?.id ?? null;
-
   /** An exercise's sets from last time, here and (when a newer one differs) at another gym. */
   const lastTimeOf = (exerciseId: string) => (session
     ? lastTimeSplit(useWorkoutStore.getState().exerciseHistory(exerciseId), sessionsList, gyms, session.id, session.gymId ?? null)
     : null);
 
-  /** A block that isn't open: what to lift next, or what was done. */
-  const foldedRow = (block: SessionExercise[]) => {
-    const all = block.flatMap(e => e.sets);
-    const count = all.filter(x => x.completedAt !== null).length;
-    const done = block.every(e => doneIds.has(e.exerciseId));
-    const only = block.length === 1 ? block[0] : null;
-    const info = only ? catalogExercise(exerciseRows, only.exerciseId) : undefined;
-    const last = only && info ? headlineSet(lastTimeOf(only.exerciseId)?.previous ?? []) : null;
-    const lastLine = last && info ? formatSetLine(last, info.kind, unit, distanceUnit, true, weightScale(info, dumbbellEntry)) : null;
-    const missing = !done && gym && block.some(e => unavailableIds.includes(e.exerciseId) && !keptIds.has(e.exerciseId));
-    return (
-      <WorkoutExerciseRow
-        name={block.map(e => exerciseName(e.exerciseId)).join(' + ')}
-        detail={done
-          ? `${count < all.length ? `${count} of ${all.length}` : count} ${all.length === 1 ? 'set' : 'sets'} done`
-          : lastLine ? `${lastLine} last time` : null}
-        warning={missing ? `Not at ${gym.name}` : null}
-        superset={block.length > 1}
-        setsDone={count}
-        setsTotal={all.length}
-        done={done}
-        first={block[0].exerciseId === exercises[0]?.exerciseId}
-        onPress={() => (done ? setMarkedDone(block[0].exerciseId, false) : openExercise(block[0].exerciseId))}
-      />
-    );
-  };
+  // The blocks still being worked, each with its own next set outlined.
+  const activeRows = reorderRows.filter(row => row.block.some(e => !doneExercises.includes(e)));
+  const upNextIds = new Set(activeRows.map(row => nextSet(row.block.flatMap(e => e.sets))?.id));
+
   return (
     <>
       <ScreenAwake />
-      <View style={styles.root}>
+      <View style={[styles.root, { paddingTop: insets.top }]}>
         <WorkoutModeHeader
           title={headerTitle}
           onBack={minimize}
@@ -1322,10 +1291,10 @@ export function WorkoutModeScreen() {
                 </View>
               </>
             )}
-            {/* A block is an exercise, or a superset's exercises together. The open one shows its sets; the rest are a row each. */}
-            {(reordering ? [] : reorderRows).map(({ id: blockId, block }) => (
+            {/* A block is an exercise, or a superset's exercises together. */}
+            {(reordering ? [] : activeRows).map(({ id: blockId, block }, blockIndex) => (
               <View key={blockId} onLayout={e => onBlockLayout(blockId, e.nativeEvent.layout.y)}>
-              {blockId !== openBlockId ? foldedRow(block) : block.map(viewed => {
+              {block.map(viewed => {
               const viewedInfo = catalogExercise(exerciseRows, viewed.exerciseId);
               const kind: ExerciseKind = viewedInfo?.kind ?? 'weight_reps';
               const fields = setFieldsFor(kind);
@@ -1336,6 +1305,7 @@ export function WorkoutModeScreen() {
               const scale = weightScale(viewedInfo, dumbbellEntry);
               const noteFocus = noteEdit?.exerciseId === viewed.exerciseId ? noteEdit.focus : null;
               const todayNote = exerciseDayNote(viewed.sets);
+              const folded = collapsedIds.has(viewed.exerciseId);
 
 
               // The first set not yet checked off shows its plates under its row without a tap, so
@@ -1440,7 +1410,7 @@ export function WorkoutModeScreen() {
               );
 
               return (
-              <View key={viewed.exerciseId} style={[styles.ex, pairPos <= 0 && viewed.exerciseId !== exercises[0]?.exerciseId && styles.exRule]}>
+              <View key={viewed.exerciseId} style={[styles.ex, pairPos <= 0 && blockIndex > 0 && styles.exRule]}>
                 {pairColor !== null && <View style={[styles.supersetEdge, { backgroundColor: pairColor }]} pointerEvents="none" />}
                 <View>
                   {pairPos >= 0 && (
@@ -1461,11 +1431,11 @@ export function WorkoutModeScreen() {
                         <ExerciseName name={name} style={styles.exName} />
                         <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
                       </View>
-                      {!!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
+                      {!folded && !!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
                         <Text style={styles.exMuscles}>{viewedInfo.primaryMuscles.map(m => MUSCLE_LABELS[m]).join(', ')}</Text>
                       )}
                     </TouchableOpacity>
-                    {!!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
+                    {!folded && !!viewedInfo && viewedInfo.primaryMuscles.length > 0 && (
                       <MuscleDiagram
                         primary={viewedInfo.primaryMuscles}
                         secondary={viewedInfo.secondaryMuscles}
@@ -1473,6 +1443,17 @@ export function WorkoutModeScreen() {
                         edge={colors.bg}
                       />
                     )}
+                    <HoverTouchable
+                      style={styles.exMenuButton}
+                      hitSlop={{ top: 4, bottom: 4, left: 8, right: 4 }}
+                      onPress={() => toggleCollapsed(viewed.exerciseId)}
+                      activeOpacity={interaction.activeOpacity}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: !folded }}
+                      accessibilityLabel={`${folded ? 'Show' : 'Hide'} the sets of ${name}`}
+                    >
+                      <RotatingChevron open={!folded} size={iconSize.md} color={colors.textSecondary} />
+                    </HoverTouchable>
                     <HoverTouchable
                       style={styles.exMenuButton}
                       hitSlop={{ top: 4, bottom: 4, left: 4, right: 12 }}
@@ -1487,6 +1468,13 @@ export function WorkoutModeScreen() {
                       <Ionicons name="ellipsis-horizontal" size={iconSize.md} color={colors.textSecondary} />
                     </HoverTouchable>
                   </View>
+                  {folded && (
+                    <FactLines
+                      style={styles.exMuscles}
+                      facts={collapsedSetFacts(viewed.sets.filter(x => x.completedAt !== null).map(x => formatSetLine(x, kind, unit, distanceUnit, false, scale)), viewed.sets.length)}
+                    />
+                  )}
+                  {!folded && (<>
                   {gym && unavailableIds.includes(viewed.exerciseId) && !keptIds.has(viewed.exerciseId) && (() => {
                     const best = candidatesFor(viewed.exerciseId)[0] ?? null;
                     return (
@@ -1496,7 +1484,7 @@ export function WorkoutModeScreen() {
                         candidateIsAlternate={!!best && best === alternateOf(viewed.exerciseId)}
                         candidateDetail={best && session ? describeLastLoad(useWorkoutStore.getState().lastTimeFor(best, session.id, session.gymId ?? null), unit) : null}
                         onSwap={() => { if (best) swapExercise(best, viewed.exerciseId); }}
-                        onOther={() => { haptics.tap(); showExercise(viewed.exerciseId); setPicking('swap'); }}
+                        onOther={() => { haptics.tap(); setViewedId(viewed.exerciseId); setPicking('swap'); }}
                         onKeep={() => { haptics.tap(); setKeptIds(prev => new Set(prev).add(viewed.exerciseId)); }}
                       />
                     );
@@ -1549,8 +1537,10 @@ export function WorkoutModeScreen() {
                       {lastNotes.notes.length > 1 ? `${n.where}: ${n.text}` : n.text}
                     </Text>
                   ))}
+                  </>)}
                 </View>
 
+                {!folded && (<>
                 {lastGym && (
                   <View style={styles.lastGymLine} accessible accessibilityLabel={`Last time was at ${lastGym.name}, ${format(new Date(lastGym.at), 'MMM d')}`}>
                     <Ionicons name="location-outline" size={iconSize.xs} color={colors.textSecondary} />
@@ -1585,7 +1575,7 @@ export function WorkoutModeScreen() {
                   const isOpen = openSet?.id === set.id;
                   const done = set.completedAt !== null;
                   // The set to do now: its cells are outlined and its number is filled in.
-                  const upNext = set.id === upNextId;
+                  const upNext = upNextIds.has(set.id);
                   const prev = previousBySet.get(set.id);
                   const prevLine = prev ? formatSetLine(prev, kind, unit, distanceUnit, false, scale) : null;
                   const prevMark = prev ? previousBadge(prev) : null;
@@ -1776,18 +1766,37 @@ export function WorkoutModeScreen() {
                     return next;
                   })}
                 />
+                </>)}
               </View>
               );
               })}
               </View>
             ))}
+            {!reordering && doneExercises.length > 0 && (
+              <View style={activeRows.length > 0 && styles.exRule}>
+                <Text style={styles.doneLabel}>{`Done: ${doneExercises.length} of ${exercises.length}`}</Text>
+                {doneExercises.map(e => {
+                  const info = catalogExercise(exerciseRows, e.exerciseId);
+                  const scale = weightScale(info, dumbbellEntry);
+                  const logged = e.sets.filter(x => x.completedAt !== null);
+                  return (
+                    <WorkoutDoneRow
+                      key={e.exerciseId}
+                      name={info?.name ?? 'Unknown exercise'}
+                      facts={collapsedSetFacts(logged.map(x => formatSetLine(x, info?.kind ?? 'weight_reps', unit, distanceUnit, false, scale)), e.sets.length)}
+                      onReopen={() => setMarkedDone(e.exerciseId, false)}
+                    />
+                  );
+                })}
+              </View>
+            )}
             {exercises.length === 0 && (
               <View style={styles.emptyList}>
                 <EmptyNote icon="barbell-outline">No exercises yet. Add the first one to start logging sets.</EmptyNote>
               </View>
             )}
 
-            <View style={styles.addExercise}>
+            <View style={[styles.addExercise, exercises.length === 0 && styles.addExerciseBare]}>
               <InlineAction icon="add" label="Add exercise" variant="neutral" surface="page" onPress={() => { haptics.tap(); setPicking('add'); }} />
               {canDescribe && (
                 <InlineAction icon="sparkles-outline" label="Describe" surface="page" onPress={() => { haptics.tap(); setDescribing(true); }} />
@@ -1940,7 +1949,7 @@ export function WorkoutModeScreen() {
                 key: 'swap',
                 label: 'Swap',
                 icon: 'swap-horizontal' as const,
-                onPress: () => { showExercise(menuId); setPicking('swap'); },
+                onPress: () => { setViewedId(menuId); setPicking('swap'); },
               }] : []),
               ...(canSetProgression(menuId) ? [{
                 key: 'progression',
@@ -2217,6 +2226,7 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   scroll: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
   emptyWrap: { padding: spacing.md },
   emptyList: { marginTop: spacing.md },
+  doneLabel: { ...rowTitle(colors), paddingTop: spacing.md, paddingBottom: spacing.xs },
   // The open exercise, on the page like the rows around it.
   ex: { paddingTop: spacing.md, paddingBottom: spacing.lg },
   exRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
@@ -2337,6 +2347,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginBottom: spacing.sm,
   },
   addExercise: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
+  // The empty note has its own edge, so no rule is drawn against it.
+  addExerciseBare: { borderTopWidth: 0 },
   footer: {
     backgroundColor: colors.bg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator,
     paddingHorizontal: spacing.md, paddingTop: spacing.smd,
