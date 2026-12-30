@@ -5,7 +5,7 @@ import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, lineHeight, spacing, type Colors } from '../theme';
 import { useTaskStore } from '../store/useTaskStore';
 import type { Task } from '../types';
-import { dayTally } from '../utils/beats';
+import { dayTally, describeDayTally } from '../utils/beats';
 import { goalBarFill } from '../utils/rewards';
 import { AnimatedNumber } from './AnimatedNumber';
 import { Beats } from './Beats';
@@ -67,16 +67,18 @@ export function HeaderWeather({ icon, temp, spoken }: { icon: keyof typeof Ionic
  * and Inbox, which don't read it: the row stays there so the tabs under it don't
  * move, so it reads the count itself.
  */
-export function DayBeats({ visible, completed }: { visible: readonly Task[] | null; completed: readonly Task[] }) {
-  const elsewhere = useTaskStore(s => (visible ? 0 : dayTally(s.visibleTasks(), completed).total));
-  const here = useMemo(() => (visible ? dayTally(visible, completed) : null), [visible, completed]);
-  const done = here?.done ?? completed.length;
-  const total = here?.total ?? elsewhere;
+export function DayBeats({ visible, settled }: { visible: readonly Task[] | null; settled: readonly Task[] }) {
+  const elsewhere = useTaskStore(s => (visible ? 0 : dayTally(s.visibleTasks(), settled).total));
+  const here = useMemo(() => dayTally(visible ?? [], settled), [visible, settled]);
+  const { done, byOther, missed } = here;
+  const total = visible ? here.total : elsewhere;
   return (
     <Beats
       total={total}
       done={done}
-      label={total === 0 ? 'Nothing on today' : `${done} of ${total} done today`}
+      byOther={byOther}
+      missed={missed}
+      label={describeDayTally({ done, byOther, missed, total })}
       style={beatsStyle}
     />
   );
