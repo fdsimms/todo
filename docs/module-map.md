@@ -37,12 +37,13 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/aiRouting.ts` — AiRoute, OnDeviceEngine, onDeviceEngineFor, ON_DEVICE_FEATURES, supportsOnDevice, AiRouteInput, routeForFeature
 - `src/utils/alarmChain.ts` — ALARM_RING_INTERVAL_MINUTES, ALARM_MAX_RINGS, alarmChainTimes, taskAlarmUuid, alarmChainIds, stepTimerAlarmUuid
 - `src/utils/alarmLiveActivity.ts` — ALARM_LIVE_ACTIVITY_LEAD_MINUTES, ALARM_LIVE_ACTIVITY_SCHEDULE_AHEAD_MS, AlarmCountdownRun, buildAlarmCountdownRun, useAlarmLiveActivitySync
-- `src/utils/alarmOverride.ts` — parseAlarmSkip, parseAlarmOverride
+- `src/utils/alarmMessage.ts` — MessageChoice, MESSAGE_CHOICE_LIMIT, messageChoices
+- `src/utils/alarmOverride.ts` — parseAlarmSkip, parseAlarmOverride, parseAlarmMessage
 - `src/utils/alarmSchedule.ts` — syncAlarmToDevice, armAlarmMissionBackups, removeAlarmFromDevice
 - `src/utils/alarmSkipPrompt.ts` — promptSkipAlarm
 - `src/utils/alarmSoundDevice.ts` — soundFileForAlarm, PickedSound, pickSoundFile, installImportedSound, removeImportedSound, subscribeSoundPreview, playSoundPreview, stopSoundPreview
 - `src/utils/alarmSounds.ts` — BUILT_IN_SOUNDS, BuiltInSoundId, CUSTOM_SOUND_PREFIX, ALARM_SOUND_MAX_SECONDS, ALARM_SOUNDS_SETTING, SOUND_IMPORT_FAILED, DEFAULT_SOUND_LABEL, isBuiltInSound, customSoundId, customSoundRef, +12 more
-- `src/utils/alarms.ts` — QUICK_ALARM_MINUTES, QUICK_ALARM_CHOICES, MISSED_MISSION_WINDOW_MS, QUICK_ALARM_MIN_MINUTES, QUICK_ALARM_MAX_MINUTES, describeQuickLength, formatAlarmMinutes, atTime, nextClockTime, isRepeating, +25 more
+- `src/utils/alarms.ts` — QUICK_ALARM_MINUTES, QUICK_ALARM_CHOICES, MISSED_MISSION_WINDOW_MS, QUICK_ALARM_MIN_MINUTES, QUICK_ALARM_MAX_MINUTES, describeQuickLength, formatAlarmMinutes, atTime, nextClockTime, isRepeating, +27 more
 - `src/utils/alcohol.ts` — US_STANDARD_DRINK_G, STANDARD_DRINK_SIZES, setDisplayDrinkGrams, getDisplayDrinkGrams, normalizeStandardDrinkGrams, DRINK_PRESETS, DRINK_STEP, MAX_ENTRY_DRINKS, gramsFromDrinks, drinksFromGrams, +9 more
 - `src/utils/allClear.ts` — completedOnDay, describeAllClear, shouldPlayBeat
 - `src/utils/allDaySpans.ts` — AllDayBar, AllDayLayout, layoutAllDay, FOLDED_ALL_DAY_SLOTS, fitAllDay, headerRowCount
@@ -523,7 +524,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/purchaseInterval.ts` — MIN_PURCHASE_GAP_DAYS, nextPurchaseIntervalDays
 - `src/utils/pushupCounter.ts` — PUSHUP_MIN_NEAR_MS, PUSHUP_MIN_REP_MS, PUSHUP_MAX_NEAR_MS, PUSHUP_DEFAULT_COUNT, PUSHUP_MAX_COUNT, PushupMiss, PushupCounterState, initialPushupState, feedProximity, tapRep, +24 more
 - `src/utils/pushupNotes.ts` — playPushupNote
-- `src/utils/pushupScene.ts` — NEARLY_DOWN, DEEPEST, RestingHeight, restingHeight, sunDescent, inPosition, daylight, colorAt, RepBeat, repBeat, +10 more
+- `src/utils/pushupScene.ts` — NEARLY_DOWN, DEEPEST, RestingHeight, restingHeight, sunDescent, inPosition, daylight, colorAt, RepBeat, repBeat, +13 more
 - `src/utils/quantity.ts` — MERGE_SEPARATOR, Rational, rational, multiplyRational, rationalToNumber, rationalFromNumber, formatRational, formatQuantityAmount, unitKey, inflectUnit, +8 more
 - `src/utils/quickActions.ts` — STATIC_ACTIONS, QuickActionScreen, quickActionsFor, handleQuickActionId, useHomeScreenQuickActions, publishQuickActions
 - `src/utils/quickAddPhrases.ts` — QuickAddPhrase, QuickAddPhraseSection, QUICK_ADD_PHRASES
@@ -875,7 +876,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/store/onCallSwapSweep.ts` — checkOnCallSwapTasks
 - `src/store/useAddedTaskToastStore.ts` — AddedTask, useAddedTaskToastStore
 - `src/store/useAgentSuggestionStore.ts` — useAgentSuggestionStore
-- `src/store/useAlarmStore.ts` — AlarmSetup, AlarmInput, ImportSoundResult, useAlarmStore
+- `src/store/useAlarmStore.ts` — AlarmSetup, AlarmInput, AlarmMessageInput, ImportSoundResult, useAlarmStore
 - `src/store/useAlarmSwitchToastStore.ts` — AlarmSwitch, useAlarmSwitchToastStore
 - `src/store/useAppGroupStore.ts` — NewSchedule, ScheduleResult, useAppGroupStore, resolvedAssignments, allowGroupsNow, resolveGroupNow, expandGroupNow
 - `src/store/useAppLockStore.ts` — useAppLockStore, isAppLocked

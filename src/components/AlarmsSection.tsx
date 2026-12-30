@@ -202,7 +202,7 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
               onPress={press}
               activeOpacity={interaction.activeOpacity}
               accessibilityRole="button"
-              accessibilityLabel={[clock, subtitle, missionLine, ...card.notes.map(noteLabels)].filter(Boolean).join(', ')}
+              accessibilityLabel={[clock, subtitle, missionLine, card.message, ...card.notes.map(noteLabels)].filter(Boolean).join(', ')}
               accessibilityHint={owed ? 'Opens its mission' : 'Edits the alarm'}
             >
               {card.label !== '' && <Text style={[styles.name, !live && styles.dimSecondary]}>{card.label}</Text>}
@@ -245,11 +245,12 @@ function AlarmRow({ alarm, now, owed, use24Hour, weekStartsOn, onPress, styles, 
             </TouchableOpacity>
           )}
         </View>
-        {(card.once !== null || card.mission !== null || card.sound !== null || nextRing !== null) && (
+        {(card.once !== null || card.mission !== null || card.sound !== null || card.message !== null || nextRing !== null) && (
           <View style={styles.chips}>
             {card.once !== null && <FactChip icon="repeat-outline" text={card.once} live={live} styles={styles} colors={colors} />}
             {card.mission !== null && <FactChip icon="barbell-outline" text={card.mission} live={live} styles={styles} colors={colors} />}
             {card.sound !== null && <FactChip icon="volume-high-outline" text={card.sound} live={live} styles={styles} colors={colors} />}
+            {card.message !== null && <FactChip icon="chatbubble-outline" text={card.message} live={live} styles={styles} colors={colors} />}
             {nextRing !== null && (
               <InlineAction
                 label={`Skip ${skipDay}`}

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import type { AlarmMessage } from '../types';
 import { StatusBar } from 'expo-status-bar';
 import { Easing, ReduceMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +22,9 @@ import { SheetHeaderButton } from './SheetHeaderButton';
 import { HelpText } from './HelpText';
 import { InlineAction } from './InlineAction';
 import { HoldToConfirmButton } from './HoldToConfirmButton';
+import { PushupBurst } from './PushupBurst';
 import { PushupFinish } from './PushupFinish';
+import { PushupMessage } from './PushupMessage';
 import { PushupSetupFigure } from './PushupSetupFigure';
 import { PushupSky, ripplesHeight } from './PushupSky';
 import { BUTTON_LABEL } from '../copy/shared';
@@ -53,6 +56,8 @@ export interface PushupCounterProps {
   /** What the pushups are for: the task's or the alarm's title. */
   title: string;
   count: number;
+  /** The alarm's message for this ring, written in the sky until the set is done. */
+  message?: AlarmMessage | null;
   /** Starts a fresh count when it changes while the sheet is up (the answer queue moving on). */
   subjectKey: string;
   /** What the done state says while the sheet slides away ("Get up is checked off."). */
@@ -171,7 +176,7 @@ const GIVE_UP_HEIGHT = 112;
  * never be checked off there at all.
  */
 export function PushupCounterSheet({
-  visible, title, count, subjectKey, doneNote, onCounted, onProgress, nextRingAt, onClose, onGiveUp,
+  visible, title, message = null, count, subjectKey, doneNote, onCounted, onProgress, nextRingAt, onClose, onGiveUp,
 }: PushupCounterProps) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -446,8 +451,14 @@ export function PushupCounterSheet({
           risen={started}
           ringIn={ringCountdown}
           ringSoon={ringSoon}
+          hasMessage={message !== null}
           finished={finished}
         />
+        {message && !counted && (
+          <SceneColors colors={sky}>
+            <PushupMessage message={message} layout={layout} risen={started} />
+          </SceneColors>
+        )}
         {mode !== null && mode !== 'tap' && !counted && (
           <PushupSetupFigure layout={layout} under={mode === 'proximity' ? 'chest' : 'face'} shown={!started} />
         )}
@@ -529,6 +540,8 @@ export function PushupCounterSheet({
             descent={descent}
           />
         )}
+
+        {reps > 0 && <PushupBurst key={reps} layout={layout} reps={reps} />}
 
         <SceneColors colors={finished ? finishColors : sky}>
           <View style={{ paddingTop: insets.top }}>

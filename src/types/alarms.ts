@@ -73,7 +73,21 @@ export interface Alarm {
    * (`clearSpentOverrides`). See src/utils/alarms.ts `skippableRing`.
    */
   skippedOn: string | null;
+  /**
+   * A note to wake up to: shown in the middle of the pushup screen and used as
+   * the ringing alarm's title (utils/alarms.ts `ringTitle`). Null for none.
+   */
+  message: AlarmMessage | null;
   createdAt: string;
+}
+
+/** `Alarm.message`. */
+export interface AlarmMessage {
+  text: string;
+  /** A short line over it, such as the picked event's time ("9:00 AM"), or null. */
+  detail: string | null;
+  /** The one date it is for (`YYYY-MM-DD`, local), cleared after it, or null for every ring. */
+  date: string | null;
 }
 
 /** A repeating alarm's time for one calendar date (Alarm.override). */

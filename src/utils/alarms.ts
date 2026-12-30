@@ -1,4 +1,4 @@
-import type { Alarm } from '../types';
+import type { Alarm, AlarmMessage } from '../types';
 import { taskAlarmUuid } from './alarmChain';
 import { describeMission, hasMission } from './missions';
 
@@ -305,6 +305,23 @@ export function alarmSubtitle(alarm: Alarm, now: Date, weekStartsOn: 0 | 1 = 0):
 /** What the alarm's own alert says. */
 export function alarmAlertTitle(alarm: Pick<Alarm, 'label'>): string {
   return alarm.label.trim() || 'Alarm';
+}
+
+/** The alarm's message for the ring at `at`, or null when it has none for that day. */
+export function messageOn(alarm: { message?: AlarmMessage | null }, at: Date): AlarmMessage | null {
+  const m = alarm.message;
+  if (!m) return null;
+  return m.date === null || m.date === calendarKey(at) ? m : null;
+}
+
+/**
+ * What the alert for the ring at `at` says: its message when it has one, so
+ * it is read on the lock screen, and otherwise the alarm's name.
+ */
+export function ringTitle(alarm: Pick<Alarm, 'label' | 'message'>, at: Date): string {
+  const m = messageOn(alarm, at);
+  if (!m) return alarmAlertTitle(alarm);
+  return m.detail ? `${m.detail} ${m.text}` : m.text;
 }
 
 /**

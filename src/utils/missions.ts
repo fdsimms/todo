@@ -295,7 +295,9 @@ export function owedMissions(input: {
         stale.push(p.key);
         continue;
       }
-      add({ key: missionKeyForAlarm(alarm.id), mission, savedFocusId, title: p.title, source: 'alarm', id: alarm.id });
+      // The alarm's name, not the native entry's title: that is what the ring
+      // said, which is the alarm's message when it has one.
+      add({ key: missionKeyForAlarm(alarm.id), mission, savedFocusId, title: alarm.label.trim() || 'Alarm', source: 'alarm', id: alarm.id });
     }
   }
   for (const id of input.missedRingAlarmIds) {

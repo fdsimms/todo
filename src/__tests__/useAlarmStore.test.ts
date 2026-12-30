@@ -369,3 +369,40 @@ describe('skip next', () => {
     expect(useAlarmStore.getState().alarms[0].skippedOn).toBeNull();
   });
 });
+
+describe('messages', () => {
+  const thursday = new Date(2026, 9, 15);
+  const input = { label: '', hour: 7, minute: 0, repeatDays: [1, 2, 3, 4, 5], mission: null };
+  const store = () => useAlarmStore.getState();
+  const stored = (id: string) => store().alarms.find(a => a.id === id)!.message;
+
+  it('dates a message for one time with the next ring, and leaves one for every ring undated', () => {
+    const once = store().saveAlarm({ ...input, message: { text: ' Passport ', detail: null, once: true } }, NOW);
+    expect(once.message).toEqual({ text: 'Passport', detail: null, date: '2026-10-15' });
+    const always = store().saveAlarm({ ...input, message: { text: 'Stretch', detail: null, once: false } }, NOW);
+    expect(always.message?.date).toBeNull();
+  });
+
+  it('keeps the message through an edit that leaves it out, and clears it on null', () => {
+    const a = store().saveAlarm({ ...input, message: { text: 'Passport', detail: null, once: true } }, NOW);
+    store().saveAlarm({ ...input, id: a.id, hour: 6 }, NOW);
+    expect(stored(a.id)?.text).toBe('Passport');
+    store().saveAlarm({ ...input, id: a.id, message: null }, NOW);
+    expect(stored(a.id)).toBeNull();
+  });
+
+  it('dates a one-off alarm’s message for the day it rings', () => {
+    const a = store().addOneOffAlarm(new Date(2026, 9, 15, 6), { mission: null, sound: null }, NOW);
+    store().setMessage(a.id, { text: 'Passport', detail: null }, null);
+    expect(stored(a.id)?.date).toBe('2026-10-15');
+  });
+
+  it('clears a dated message once its day is over', () => {
+    const a = store().saveAlarm(input, NOW);
+    store().setMessage(a.id, { text: 'Passport', detail: null }, thursday);
+    store().clearSpentOverrides(new Date(2026, 9, 15, 23, 59));
+    expect(stored(a.id)).not.toBeNull();
+    store().clearSpentOverrides(new Date(2026, 9, 16, 0, 1));
+    expect(stored(a.id)).toBeNull();
+  });
+});

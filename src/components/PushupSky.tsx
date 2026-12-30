@@ -57,12 +57,14 @@ interface Props {
   ringIn: number | null;
   /** The horizon turns red for the last of those seconds. */
   ringSoon: boolean;
+  /** A message is up, so no star waits where it is written. */
+  hasMessage: boolean;
   /** `PushupFinish` has the mark now. */
   finished: boolean;
 }
 
 export const PushupSky = React.memo(function PushupSky({
-  layout, reps, target, descent, risen, ringIn, ringSoon, finished,
+  layout, reps, target, descent, risen, ringIn, ringSoon, hasMessage, finished,
 }: Props) {
   const reduceMotion = useReduceMotion();
   const day = daylight(reps, target);
@@ -86,7 +88,7 @@ export const PushupSky = React.memo(function PushupSky({
     <View style={StyleSheet.absoluteFill}>
       <View style={[styles.sky, { height: layout.horizon }]}>
         <SkyByDay day={day} width={layout.width} height={layout.horizon} />
-        <Stars layout={layout} reps={reps} target={target} wave={wave} descent={descent} reduceMotion={reduceMotion} />
+        <Stars layout={layout} reps={reps} target={target} wave={wave} descent={descent} reduceMotion={reduceMotion} hasMessage={hasMessage} />
         <Sun layout={layout} reps={reps} target={target} descent={descent} up={up} reduceMotion={reduceMotion} />
       </View>
       <Water layout={layout} day={day} descent={descent} up={up} wave={wave} />
@@ -142,18 +144,19 @@ function FadeIn({ children }: { children: React.ReactNode }) {
   return <Reanimated.View style={[StyleSheet.absoluteFill, style]}>{children}</Reanimated.View>;
 }
 
-const STAR_PATH = 'M0-9L2.2-2.2L9 0L2.2 2.2L0 9L-2.2 2.2L-9 0L-2.2-2.2Z';
+export const STAR_PATH = 'M0-9L2.2-2.2L9 0L2.2 2.2L0 9L-2.2 2.2L-9 0L-2.2-2.2Z';
 
 /** A star per pushup left. The one a rep takes flies into the sun. */
-const Stars = React.memo(function Stars({ layout, reps, target, wave, descent, reduceMotion }: {
+const Stars = React.memo(function Stars({ layout, reps, target, wave, descent, reduceMotion, hasMessage }: {
   layout: SceneLayout;
   reps: number;
   target: number;
   wave: SharedValue<number>;
   descent: SharedValue<number>;
   reduceMotion: boolean;
+  hasMessage: boolean;
 }) {
-  const stars = useMemo(() => starField(target, layout), [target, layout]);
+  const stars = useMemo(() => starField(target, layout, hasMessage), [target, layout, hasMessage]);
   const size = starSize(target);
   const left = Math.max(0, target - reps);
   // Two halves that twinkle in turn, rather than a view for each star.
@@ -275,7 +278,7 @@ const Sun = React.memo(function Sun({ layout, reps, target, descent, up, reduceM
   const number = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.25 * kick.value }] }));
   const ring = useAnimatedStyle(() => ({
     opacity: 1 - spread.value,
-    transform: [{ scale: 1 + 1.9 * spread.value }],
+    transform: [{ scale: 1 + 3.2 * spread.value }],
   }));
 
   const circle = (r: number) => ({
@@ -456,7 +459,7 @@ const styles = StyleSheet.create({
   // A point other things are placed around.
   origin: { position: 'absolute', top: 0, left: 0 },
   circle: { position: 'absolute' },
-  ring: { borderWidth: 4, borderColor: finishColors.brand },
+  ring: { borderWidth: 10, borderColor: finishColors.brand },
   glowFar: { backgroundColor: finishColors.brand, opacity: 0.1 },
   glowNear: { backgroundColor: finishColors.brand, opacity: 0.18 },
   disc: { backgroundColor: finishColors.brand, alignItems: 'center', justifyContent: 'center' },

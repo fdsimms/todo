@@ -1,5 +1,5 @@
 import React from 'react';
-import type { AlarmMission, Task } from '../types';
+import type { AlarmMessage, AlarmMission, Task } from '../types';
 import { PushupCounterSheet } from './PushupCounterSheet';
 import { displayTitleFor } from '../utils/visibilityUtils';
 import { normalizeMission } from '../utils/missions';
@@ -11,6 +11,8 @@ interface Props {
   title: string;
   /** Starts the mission afresh when it changes while the sheet is up. */
   subjectKey: string;
+  /** The alarm's message for this ring (`Alarm.message`), shown while the mission runs. */
+  message?: AlarmMessage | null;
   /** What the sheet says once the mission is done, as it slides away. */
   doneNote: string;
   /** The mission is done. The caller closes the sheet and finishes what it was for. */

@@ -12,6 +12,8 @@ import {
   restingHeight,
   sceneLayout,
   starField,
+  burstStars,
+  messageBand,
   starSize,
   sunDescent,
   sunY,
@@ -238,5 +240,27 @@ describe('starField', () => {
   it('puts them in the same places every time', () => {
     const layout = sceneLayout(390, 844, 111, 352);
     expect(starField(20, layout)).toEqual(starField(20, layout));
+  });
+});
+
+describe('the message and the burst', () => {
+  const layout = sceneLayout(390, 844, 111, 320);
+
+  it('leaves the middle of the sky above the sun clear of stars when there is a message', () => {
+    for (const star of starField(20, layout, true)) {
+      expect(Math.abs(star.x - layout.sunX) < layout.width * 0.42 && star.y < layout.restY).toBe(false);
+    }
+  });
+
+  it('puts the message above the sun once it has risen, and lower before', () => {
+    const risen = messageBand(layout, true);
+    expect(risen.top + risen.height).toBeLessThanOrEqual(layout.restY - layout.radius);
+    expect(messageBand(layout, false).height).toBeGreaterThan(risen.height);
+  });
+
+  it('keeps every star of a burst inside its radius', () => {
+    const stars = burstStars(40, 200);
+    expect(stars).toHaveLength(40);
+    for (const s of stars) expect(Math.hypot(s.x, s.y) + s.size / 2).toBeLessThanOrEqual(200);
   });
 });

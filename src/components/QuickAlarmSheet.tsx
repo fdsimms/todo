@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { AlarmMission } from '../types';
 import { CardSheet, useCardSheet } from './CardSheet';
 import { SheetHeaderButton } from './SheetHeaderButton';
@@ -8,13 +9,15 @@ import { CountStepper } from './CountStepper';
 import { MissionPicker } from './MissionPicker';
 import { AlarmSoundRows } from './AlarmSoundRows';
 import { RingtonePickerSheet } from './RingtonePickerSheet';
+import { AlarmMessageFields } from './AlarmMessageFields';
+import { HelpText } from './HelpText';
 import { useColors } from '../theme/ThemeContext';
-import { spacing, radius, font, fontWeight, interaction, type Colors } from '../theme';
+import { spacing, radius, font, fontWeight, iconSize, interaction, type Colors } from '../theme';
 import { fieldLabel } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { formatTimeOfDay } from '../utils/dateUtils';
 import {
-  QUICK_ALARM_CHOICES, QUICK_ALARM_MAX_MINUTES, QUICK_ALARM_MIN_MINUTES, describeQuickLength,
+  QUICK_ALARM_CHOICES, QUICK_ALARM_MAX_MINUTES, QUICK_ALARM_MIN_MINUTES, describeQuickLength, describeRingDay,
 } from '../utils/alarms';
 import { soundChoiceFrom } from '../utils/alarmSounds';
 import { useAlarmStore } from '../store/useAlarmStore';
@@ -48,6 +51,10 @@ export function QuickAlarmSheet({ visible, initialMinutes, onClose }: Props) {
   const [sound, setSound] = useState<string | null>(null);
   const [soundPool, setSoundPool] = useState<string[]>([]);
   const [ringtonesOpen, setRingtonesOpen] = useState(false);
+  // Not remembered for next time, unlike the mission and ringtone: a message
+  // is about one ring.
+  const [note, setNote] = useState<{ text: string; detail: string | null }>({ text: '', detail: null });
+  const [writing, setWriting] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -57,14 +64,22 @@ export function QuickAlarmSheet({ visible, initialMinutes, onClose }: Props) {
     setSound(last.sound);
     setSoundPool(last.soundPool);
     setRingtonesOpen(false);
+    setNote({ text: '', detail: null });
+    setWriting(false);
   }, [visible, initialMinutes]);
 
   const ringsAt = new Date(Date.now() + minutes * 60_000);
+  // For the message's events and tasks: held still while the length is.
+  const ringDay = useMemo(() => new Date(Date.now() + minutes * 60_000), [minutes, writing]);
   const dismiss = (after?: () => void) => card.close(() => { onClose(); after?.(); });
 
   const start = () => {
     haptics.success();
-    dismiss(() => { useAlarmStore.getState().addQuickAlarm(minutes, { mission, sound, soundPool }); });
+    dismiss(() => {
+      const store = useAlarmStore.getState();
+      const added = store.addQuickAlarm(minutes, { mission, sound, soundPool });
+      if (note.text.trim()) store.setMessage(added.id, note, null);
+    });
   };
 
   return (
@@ -85,7 +100,9 @@ export function QuickAlarmSheet({ visible, initialMinutes, onClose }: Props) {
     >
       <View style={styles.card}>
         <View style={styles.headerRow}>
-          <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={() => dismiss()} minWidth={56} />
+          {writing
+            ? <SheetHeaderButton label="Back" role="cancel" onPress={() => setWriting(false)} minWidth={56} />
+            : <SheetHeaderButton label={BUTTON_LABEL.cancel} role="cancel" onPress={() => dismiss()} minWidth={56} />}
           <View style={styles.headingWrap}>
             <Text style={styles.heading}>Alarm in {describeQuickLength(minutes)}</Text>
             <Text style={styles.when}>Rings at {formatTimeOfDay(ringsAt)}</Text>
@@ -93,44 +110,81 @@ export function QuickAlarmSheet({ visible, initialMinutes, onClose }: Props) {
           <View style={styles.headerSpacer} />
         </View>
 
-        <View style={styles.body}>
-          <Text style={styles.label}>Length</Text>
-          <CountStepper
-            value={minutes}
-            onChange={next => { if (next !== null) setMinutes(next); }}
-            min={QUICK_ALARM_MIN_MINUTES}
-            max={QUICK_ALARM_MAX_MINUTES}
-            step={5}
-            format={n => describeQuickLength(n)}
-            label="Alarm length"
-            describeValue={n => describeQuickLength(n ?? minutes)}
-          />
-          <SegmentedControl
-            options={MINUTE_OPTIONS}
-            value={minutes}
-            onChange={setMinutes}
-            columns={3}
-            surface="card"
-          />
-          <Text style={styles.label}>Mission</Text>
-          <MissionPicker value={mission} onChange={setMission} />
-          <View style={styles.rows}>
-            <AlarmSoundRows
-              sound={sound}
-              soundPool={soundPool}
-              onOpenRingtones={() => setRingtonesOpen(true)}
+        {writing ? (
+          <View style={styles.body}>
+            <Text style={styles.label}>Message</Text>
+            <AlarmMessageFields
+              text={note.text}
+              detail={note.detail}
+              onChange={(text, detail) => setNote({ text, detail })}
+              day={ringDay}
+              dayName={describeRingDay(ringDay, new Date())}
             />
+            <HelpText style={styles.help}>
+              {mission ? 'Shows on the wake-up screen and on the alarm.' : 'Shows on the alarm when it rings.'}
+            </HelpText>
+            <TouchableOpacity
+              style={styles.done}
+              onPress={() => { haptics.tap(); setWriting(false); }}
+              activeOpacity={interaction.activeOpacity}
+              accessibilityRole="button"
+            >
+              <Text style={styles.startText}>{BUTTON_LABEL.done}</Text>
+            </TouchableOpacity>
           </View>
-        </View>
+        ) : (
+          <>
+          <View style={styles.body}>
+            <Text style={styles.label}>Length</Text>
+            <CountStepper
+              value={minutes}
+              onChange={next => { if (next !== null) setMinutes(next); }}
+              min={QUICK_ALARM_MIN_MINUTES}
+              max={QUICK_ALARM_MAX_MINUTES}
+              step={5}
+              format={n => describeQuickLength(n)}
+              label="Alarm length"
+              describeValue={n => describeQuickLength(n ?? minutes)}
+            />
+            <SegmentedControl
+              options={MINUTE_OPTIONS}
+              value={minutes}
+              onChange={setMinutes}
+              columns={3}
+              surface="card"
+            />
+            <Text style={styles.label}>Mission</Text>
+            <MissionPicker value={mission} onChange={setMission} />
+            <TouchableOpacity
+              style={styles.messageRow}
+              onPress={() => { haptics.tap(); setWriting(true); }}
+              activeOpacity={interaction.activeOpacity}
+              accessibilityRole="button"
+              accessibilityLabel={note.text ? `Change the message, ${note.text}` : 'Add a message'}
+            >
+              <Ionicons name="chatbubble-outline" size={iconSize.sm} color={colors.accentText} />
+              <Text style={styles.messageText} numberOfLines={2}>{note.text || 'Add a message'}</Text>
+              <Ionicons name="chevron-forward" size={iconSize.sm} color={colors.textTertiary} />
+            </TouchableOpacity>
+            <View style={styles.rows}>
+              <AlarmSoundRows
+                sound={sound}
+                soundPool={soundPool}
+                onOpenRingtones={() => setRingtonesOpen(true)}
+              />
+            </View>
+          </View>
 
-        <TouchableOpacity
-          style={styles.start}
-          onPress={start}
-          activeOpacity={interaction.activeOpacity}
-          accessibilityRole="button"
-        >
-          <Text style={styles.startText}>Start alarm</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.start}
+            onPress={start}
+            activeOpacity={interaction.activeOpacity}
+            accessibilityRole="button"
+          >
+            <Text style={styles.startText}>Start alarm</Text>
+          </TouchableOpacity>
+          </>
+        )}
       </View>
     </CardSheet>
   );
@@ -153,5 +207,15 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     marginTop: spacing.md, marginHorizontal: spacing.md, minHeight: 48, borderRadius: radius.md,
     alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill,
   },
+  done: {
+    marginTop: spacing.xs, minHeight: 48, borderRadius: radius.md,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentFill,
+  },
+  messageRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, marginTop: spacing.xs,
+    paddingHorizontal: spacing.smd, borderRadius: radius.md, backgroundColor: colors.bgTertiary,
+  },
+  messageText: { flex: 1, color: colors.text, fontSize: font.md },
+  help: { color: colors.textSecondary, fontSize: font.sm },
   startText: { color: colors.onAccent, fontSize: font.md, fontWeight: fontWeight.semibold },
 });

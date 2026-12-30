@@ -19,6 +19,7 @@ function alarm(over: Partial<Alarm> = {}): Alarm {
     id: 'a1', label: 'Wake up', hour: 7, minute: 0, repeatDays: [1, 2, 3, 4, 5], fireAt: null, enabled: true,
     mission: null, savedFocusId: null, quick: false, armedAt: new Date(2026, 9, 1).toISOString(), missionDoneAt: null,
     missionGaveUp: false, sound: null, soundPool: [], soundRolledAt: null, override: null, skippedOn: null,
+    message: null,
     createdAt: new Date(2026, 9, 1).toISOString(), ...over,
   };
 }

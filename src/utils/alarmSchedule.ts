@@ -9,7 +9,7 @@ import {
   scheduleWeeklyNativeAlarm,
 } from 'todo-alarmkit-bridge';
 import type { Alarm } from '../types';
-import { alarmAlertTitle, alarmNativeUuid, atTime, isRepeating, isSkipSpent, nextFireAt } from './alarms';
+import { alarmNativeUuid, atTime, calendarKey, isRepeating, isSkipSpent, nextFireAt, ringTitle } from './alarms';
 import { isOverrideSpent, overrideAt, overrideDay } from './morningAlarm';
 import { missionKeyForAlarm, nativeAlarmHold, nativeMission } from './missions';
 import { isDemoModeActive } from './demoState';
@@ -46,45 +46,65 @@ async function placeOnDevice(alarm: Alarm, now: Date): Promise<boolean> {
   await cancelNativeAlarm(overrideUuid(alarm.id));
   await cancelNativeAlarm(fallbackUuid(alarm.id));
   await cancelNativeAlarm(skipFallbackUuid(alarm.id));
-  if (!alarm.enabled || nextFireAt(alarm, now) === null) return false;
+  await cancelNativeAlarm(messageUuid(alarm.id));
+  await cancelNativeAlarm(messageFallbackUuid(alarm.id));
+  const next = nextFireAt(alarm, now);
+  if (!alarm.enabled || next === null) return false;
   await ensureAuthorized();
-  const title = alarmAlertTitle(alarm);
-  const mission = nativeAlarmHold(alarm, title);
   const sound = await soundFileForAlarm(alarm.sound);
-  if (!isRepeating(alarm)) return scheduleNativeAlarm(id, nextFireAt(alarm, now)!, title, mission, sound);
+  // Each native alarm says what its own ring is for: a message for one date is
+  // on that date's alert and no other.
+  const holdFor = (title: string) => nativeAlarmHold(alarm, title);
+  const once = (nativeId: string, at: Date) =>
+    scheduleNativeAlarm(nativeId, at, ringTitle(alarm, at), holdFor(ringTitle(alarm, at)), sound);
+  if (!isRepeating(alarm)) return once(id, next);
 
   const override = alarm.override && !isOverrideSpent(alarm.override, now) ? alarm.override : null;
   const skipped = alarm.skippedOn && !isSkipSpent(alarm.skippedOn, now) ? alarm.skippedOn : null;
-  if (!override && !skipped) {
-    return scheduleWeeklyNativeAlarm(id, alarm.hour, alarm.minute, alarm.repeatDays, title, mission, sound);
-  }
-  // One day that isn't the usual: a morning at another time (morningAlarm.ts)
-  // or a day skipped ("Skip today"). AlarmKit can't move or drop one
-  // occurrence of a weekly alarm, so the weekly schedule leaves that weekday
-  // out, an override rings as a one-off, and a one-off a week later rings that
-  // weekday at the usual time: the app puts the full weekly back once the day
-  // is over, but only when it next runs, and a week without opening it
-  // shouldn't cost that day its alarm. A skipped day rings nothing of its own.
+  const messageDate = datedMessageDay(alarm, now);
+  // The weekly schedule's title, for every day that isn't one of its own below.
+  const usual = alarm.message?.date === null ? ringTitle(alarm, next) : alarm.label.trim() || 'Alarm';
+  const weeklyOn = (days: number[]) =>
+    scheduleWeeklyNativeAlarm(id, alarm.hour, alarm.minute, days, usual, holdFor(usual), sound);
+  if (!override && !skipped && !messageDate) return weeklyOn(alarm.repeatDays);
+  // One day that isn't the usual: a morning at another time (morningAlarm.ts),
+  // a day skipped ("Skip today") or a morning with a message of its own.
+  // AlarmKit can't move, drop or retitle one occurrence of a weekly alarm, so
+  // the weekly schedule leaves that weekday out, the day rings as a one-off,
+  // and a one-off a week later rings that weekday as usual: the app puts the
+  // full weekly back once the day is over, but only when it next runs, and a
+  // week without opening it shouldn't cost that day its alarm. A skipped day
+  // rings nothing of its own.
   const overrideDate = override ? overrideDay(override) : null;
   const skipDate = skipped ? dayOfKey(skipped) : null;
-  const leftOut = [overrideDate, skipDate].filter((d): d is Date => d !== null);
+  const leftOut = [overrideDate, skipDate, messageDate].filter((d): d is Date => d !== null);
   const others = alarm.repeatDays.filter(d => !leftOut.some(day => day.getDay() === d));
-  const weekly = others.length === 0
-    || await scheduleWeeklyNativeAlarm(id, alarm.hour, alarm.minute, others, title, mission, sound);
+  let ok = others.length === 0 || await weeklyOn(others);
+  const oneOff = async (nativeId: string, at: Date) => {
+    if (at.getTime() > now.getTime()) ok = await once(nativeId, at) && ok;
+  };
   // The override's own ring, unless that same day is the one skipped.
   const skipsOverrideDay = override !== null && skipped === override.date;
-  const once = override && !skipsOverrideDay && overrideAt(override).getTime() > now.getTime()
-    ? await scheduleNativeAlarm(overrideUuid(alarm.id), overrideAt(override), title, mission, sound)
-    : true;
-  const weekLater = (day: Date) => weekLaterRing(alarm, day);
-  let fallbacks = true;
-  if (overrideDate) {
-    fallbacks = await scheduleNativeAlarm(fallbackUuid(alarm.id), weekLater(overrideDate), title, mission, sound);
+  if (override && !skipsOverrideDay) await oneOff(overrideUuid(alarm.id), overrideAt(override));
+  if (overrideDate) await oneOff(fallbackUuid(alarm.id), weekLaterRing(alarm, overrideDate));
+  if (skipDate && !skipsOverrideDay) await oneOff(skipFallbackUuid(alarm.id), weekLaterRing(alarm, skipDate));
+  // A message on the override's or the skipped day is already covered above.
+  if (messageDate) {
+    const key = calendarKey(messageDate);
+    if (key !== override?.date && key !== skipped) {
+      await oneOff(messageUuid(alarm.id), atTime(messageDate, alarm.hour, alarm.minute));
+      await oneOff(messageFallbackUuid(alarm.id), weekLaterRing(alarm, messageDate));
+    }
   }
-  if (skipDate && !skipsOverrideDay) {
-    fallbacks = await scheduleNativeAlarm(skipFallbackUuid(alarm.id), weekLater(skipDate), title, mission, sound) && fallbacks;
-  }
-  return weekly && once && fallbacks;
+  return ok;
+}
+
+/** The day a repeating alarm's one-date message is for, while it rings that weekday and isn't over. */
+function datedMessageDay(alarm: Alarm, now: Date): Date | null {
+  const date = alarm.message?.date;
+  if (!date || isSkipSpent(date, now)) return null;
+  const day = dayOfKey(date);
+  return alarm.repeatDays.includes(day.getDay()) ? day : null;
 }
 
 /**
@@ -101,7 +121,7 @@ export async function armAlarmMissionBackups(alarm: Alarm, now: Date = new Date(
   if (isDemoModeActive() || !isAlarmKitAvailable()) return;
   const key = missionKeyForAlarm(alarm.id);
   const next = alarm.enabled ? nextFireAt(alarm, now) : null;
-  const mission = nativeMission(key, alarm.mission, alarmAlertTitle(alarm));
+  const mission = next ? nativeMission(key, alarm.mission, ringTitle(alarm, next)) : null;
   if (!next || !mission) {
     await disarmNativeMissionBackups(key);
     return;
@@ -123,6 +143,11 @@ function nativeIdRingingAt(alarm: Alarm, at: Date, now: Date): string {
     if (override && same(weekLaterRing(alarm, overrideDay(override)))) return fallbackUuid(alarm.id);
     const skipped = alarm.skippedOn && !isSkipSpent(alarm.skippedOn, now) ? alarm.skippedOn : null;
     if (skipped && same(weekLaterRing(alarm, dayOfKey(skipped)))) return skipFallbackUuid(alarm.id);
+    const messageDate = datedMessageDay(alarm, now);
+    if (messageDate && calendarKey(messageDate) !== skipped) {
+      if (same(atTime(messageDate, alarm.hour, alarm.minute))) return messageUuid(alarm.id);
+      if (same(weekLaterRing(alarm, messageDate))) return messageFallbackUuid(alarm.id);
+    }
   }
   return alarmNativeUuid(alarm.id);
 }
@@ -140,6 +165,8 @@ export async function removeAlarmFromDevice(alarmId: string): Promise<void> {
   await cancelNativeAlarm(overrideUuid(alarmId));
   await cancelNativeAlarm(fallbackUuid(alarmId));
   await cancelNativeAlarm(skipFallbackUuid(alarmId));
+  await cancelNativeAlarm(messageUuid(alarmId));
+  await cancelNativeAlarm(messageFallbackUuid(alarmId));
   await completeNativeMission(missionKeyForAlarm(alarmId));
 }
 
@@ -153,6 +180,14 @@ function fallbackUuid(alarmId: string): string {
 /** The one-off that stands in a week after a skipped day. */
 function skipFallbackUuid(alarmId: string): string {
   return alarmNativeUuid(`${alarmId}:skip-fallback`);
+}
+
+/** The one-off for a morning with its own message, and its next-week stand-in. */
+function messageUuid(alarmId: string): string {
+  return alarmNativeUuid(`${alarmId}:message`);
+}
+function messageFallbackUuid(alarmId: string): string {
+  return alarmNativeUuid(`${alarmId}:message-fallback`);
 }
 
 /** Midnight of a `YYYY-MM-DD` key. */
