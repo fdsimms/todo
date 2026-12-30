@@ -2816,9 +2816,14 @@ export function FoodLogEntrySheet({
               />
             )}
             </View>
-            {/* No button of its own: "Edit nutrition facts" is the next row. */}
+            {/* No Edit button of its own: "Edit nutrition facts" is the next row. */}
             {picked.kind === 'food' && (
-              <PanelCheckNote panel={picked.panel} foodName={picked.label} style={styles.panelCheck} />
+              <PanelCheckNote
+                panel={picked.panel}
+                foodName={picked.label}
+                onSave={factsEditable ? handleSaveFacts : undefined}
+                style={styles.panelCheck}
+              />
             )}
             {/* With the unit chip beside the number, how to type it needs no
                 saying; what a serving is still does. The other hints say what

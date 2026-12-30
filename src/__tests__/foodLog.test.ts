@@ -158,6 +158,13 @@ describe('scalePanelToAmount by other nutrient amounts and weights', () => {
     expect(scalePanelToAmount(panel({ ...shake, servingText: '1 bottle', basis: 'per100g' }), '1 serving', null, new Date(), 'Protein shake')).toBeNull();
   });
 
+  it('logs 1 serving of a per-100ml panel that states only a weight, flagged approximate', () => {
+    const r = scalePanelToAmount(panel({ basis: 'per100ml', servingText: null, servingGrams: 414, portions: [], amounts: { calorieKcal: 50 } }), '1 serving', null);
+    expect(r?.nutrition.amounts.calorieKcal).toBe(207);
+    expect(r?.approximate).toBe(true);
+    expect(r?.grams).toBe(414);
+  });
+
   it('counts a weight of a per-100ml drink as water, flagged approximate', () => {
     const r = scalePanelToAmount(panel({ basis: 'per100ml', portions: [], amounts: { calorieKcal: 42 } }), '250 g', null);
     expect(r?.approximate).toBe(true);
