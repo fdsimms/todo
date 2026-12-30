@@ -20,6 +20,8 @@ import { NUTRIENT_LABEL } from './foodNutrition';
 export interface PanelWarning {
   /** The figure most likely to be the wrong one, so a form can mark it. */
   key: NutrientKey;
+  /** Every figure the sentence compares, `key` among them: any of these may be the wrong one. */
+  involves: NutrientKey[];
   /** One plain sentence, ready to show. */
   message: string;
 }
@@ -71,9 +73,9 @@ function referenceGrams(panel: FoodNutrition): number | null {
 }
 
 export function panelWarnings(panel: FoodNutrition): PanelWarning[] {
-  const found = new Map<NutrientKey, string>();
-  const flag = (key: NutrientKey, message: string) => {
-    if (!found.has(key)) found.set(key, message);
+  const found = new Map<NutrientKey, { message: string; involves: NutrientKey[] }>();
+  const flag = (key: NutrientKey, message: string, involves: NutrientKey[] = [key]) => {
+    if (!found.has(key)) found.set(key, { message, involves });
   };
   const a = panel.amounts;
   const grams = referenceGrams(panel);
@@ -95,7 +97,8 @@ export function panelWarnings(panel: FoodNutrition): PanelWarning[] {
       const biggest = (['fatG', 'carbsG', 'proteinG'] as const)
         .filter(k => a[k] !== undefined)
         .sort((x, y) => (a[y] ?? 0) - (a[x] ?? 0))[0];
-      flag(biggest, `Fat, carbs and protein add up to ${fmt(macroGrams)} g, more than ${amountOf} weighs.`);
+      flag(biggest, `Fat, carbs and protein add up to ${fmt(macroGrams)} g, more than ${amountOf} weighs.`,
+        (['fatG', 'carbsG', 'proteinG'] as const).filter(k => a[k] !== undefined));
     }
     if (a.calorieKcal !== undefined && a.calorieKcal > KCAL_PER_G_CEILING * grams) {
       flag('calorieKcal', `${figure('calorieKcal', a.calorieKcal)} is more than ${amountOf} can hold.`);
@@ -114,7 +117,7 @@ export function panelWarnings(panel: FoodNutrition): PanelWarning[] {
     const p = a[part];
     const w = a[whole];
     if (p !== undefined && w !== undefined && p > w + ROUNDING_SLACK_G) {
-      flag(part, `${figure(part, p)} is more than the ${NUTRIENT_LABEL[whole].label.toLowerCase()} it is part of (${fmt(w)} g).`);
+      flag(part, `${figure(part, p)} is more than the ${NUTRIENT_LABEL[whole].label.toLowerCase()} it is part of (${fmt(w)} g).`, [whole, part]);
     }
   }
 
@@ -124,7 +127,8 @@ export function panelWarnings(panel: FoodNutrition): PanelWarning[] {
     const expected = 4 * a.proteinG + 4 * a.carbsG + 9 * a.fatG + 7 * (a.alcoholG ?? 0);
     const gap = Math.abs(a.calorieKcal - expected);
     if (gap > ENERGY_MIN_GAP_KCAL && gap > expected * ENERGY_TOLERANCE) {
-      flag('calorieKcal', `${figure('calorieKcal', a.calorieKcal)} doesn’t match the fat, carbs and protein, which come to about ${fmt(expected)} calories.`);
+      flag('calorieKcal', `${figure('calorieKcal', a.calorieKcal)} doesn’t match the fat, carbs and protein, which come to about ${fmt(expected)} calories.`,
+        ['calorieKcal', 'fatG', 'carbsG', 'proteinG']);
     }
   }
 
@@ -138,7 +142,7 @@ export function panelWarnings(panel: FoodNutrition): PanelWarning[] {
     }
   }
 
-  return Array.from(found, ([key, message]) => ({ key, message }));
+  return Array.from(found, ([key, warning]) => ({ key, ...warning }));
 }
 
 /**
