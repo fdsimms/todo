@@ -485,11 +485,12 @@ export function resetToMood(
  *
  * Also exactly `resetToMood`'s `returnTo` handoff, for the same reason: a
  * weigh-in request tapped from Today shouldn't strand the user on the Weight
- * tab once they've recorded (or cancelled out of) the number.
+ * tab once they've recorded (or cancelled out of) the number. `stay` turns it
+ * off, for the Links widget's tile (`logUrlWantsStay`).
  */
-export function resetToWeight(openLog = false): void {
+export function resetToWeight(openLog = false, stay = false): void {
   runWhenReady(() => {
-    const returnTo = openLog ? currentTabName() : undefined;
+    const returnTo = openLog && !stay ? currentTabName() : undefined;
     navigateToTab(
       'Weight',
       openLog
@@ -503,9 +504,9 @@ export function resetToWeight(openLog = false): void {
  * Where `dundundun://bloodpressure[?log=1]` lands — `resetToWeight`'s shape for
  * the blood pressure request, `returnTo` handoff included.
  */
-export function resetToBloodPressure(openLog = false): void {
+export function resetToBloodPressure(openLog = false, stay = false): void {
   runWhenReady(() => {
-    const returnTo = openLog ? currentTabName() : undefined;
+    const returnTo = openLog && !stay ? currentTabName() : undefined;
     navigateToTab(
       'BloodPressure',
       openLog
