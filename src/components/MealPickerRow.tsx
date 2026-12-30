@@ -18,7 +18,8 @@ interface Props {
  * row of five truncates "Breakfast" at larger text sizes (see
  * `SegmentedControl`'s doc comment), hence the two rows. Every sheet that
  * files a log under a meal uses this, so they read the same and sit in the
- * same place, at the top.
+ * same place, at the top. The one exception is the food log sheet's search
+ * half, which has `MealPillRow`.
  */
 export function MealPickerRow({ value, onChange }: Props) {
   const options = useMemo(() => [
