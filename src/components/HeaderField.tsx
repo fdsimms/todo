@@ -12,6 +12,7 @@ import { HeaderColors, useColors } from '../theme/ThemeContext';
  * `top` is for the first of them. The field runs up behind the status bar, which
  * a screen has already padded itself clear of (`paddingTop: insets.top`), so it
  * reaches back over that padding rather than asking every screen to move it.
+ * `headerInsets.test.ts` fails a screen that draws a header without padding.
  *
  * Beside a centered column on a wide window, `AppFrame` carries the color on out
  * to the window's edges, from the height each field reports here.
