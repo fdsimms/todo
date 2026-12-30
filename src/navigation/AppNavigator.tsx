@@ -729,6 +729,9 @@ export default function AppNavigator() {
     tabBarLabelPosition: 'below-icon' as const,
     // Each tab keeps its accessibility label, so VoiceOver still names it.
     tabBarShowLabel: showTabNames,
+    // A tab's contents start at the top of the bar, so a lone icon takes the
+    // whole height to sit level with the add button.
+    tabBarIconStyle: showTabNames ? undefined : { flex: 1 },
     tabBarItemStyle: { justifyContent: 'center' as const },
   }), [colors, insets.bottom, fabHand, showTabNames]);
 
