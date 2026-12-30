@@ -205,3 +205,11 @@ export function isChainFinish(task: ChainCompletionCarrier): boolean {
   if ((task.recurrenceType ?? 'none') !== 'none') return false;
   return (task.chainIndex ?? 0) >= items.length - 1;
 }
+
+/**
+ * What a "Skip" that doesn't offer one step or the whole chain passes: the whole
+ * chain, unless each step has its own date and so is an occurrence of its own.
+ */
+export function skipsWholeChain(task: { chainStepOnSchedule?: boolean }): boolean {
+  return !task.chainStepOnSchedule;
+}

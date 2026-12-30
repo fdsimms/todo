@@ -335,7 +335,7 @@ import {
   ruleEstimateDraft, withRuleEstimate, withGeneratorEstimate, holdsKindEstimate,
 } from '../utils/ruleEstimate';
 import { ruleLogDraft, ruleLogOfTask, taskLogChanged, withRuleLog } from '../utils/ruleLog';
-import { chainStepsLeft } from '../utils/chain';
+import { chainStepsLeft, skipsWholeChain } from '../utils/chain';
 import { chainStepDatedByAnswer, cleanDeliverableReasoning, deliverableKindFor, isTentativeAnswer, reasoningOf, type DeliverableReasoning } from '../utils/deliverables';
 import { totalMinutes } from '../utils/recipeUtils';
 import { normalizeTargetUnit } from '../utils/quotaUnit';
@@ -2872,8 +2872,10 @@ interface TaskStore extends UndoHistoryActions {
    * roll-forward: that's a background write with no user present, and
    * stamping a miss they never made would put a fabricated entry in their
    * Logbook.
+   *
+   * A chain step skips just itself; `wholeChain` skips it and the steps after it.
    */
-  skipNextRecurrence: (id: string, opts?: { registerUndo?: boolean }) => void;
+  skipNextRecurrence: (id: string, opts?: { registerUndo?: boolean; wholeChain?: boolean }) => void;
   togglePin: (id: string) => void;
   /**
    * Post a bounty on a task (see "Bounties" in utils/rewards.ts). Refused with
@@ -10940,7 +10942,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
   skipNextRecurrence(id, opts) {
     const task = taskById(get().tasks, id);
     if (!task) return;
-    const patch = skipPatch(task, useSettingsStore.getState().dayResetTime);
+    const patch = skipPatch(task, useSettingsStore.getState().dayResetTime, { wholeChain: opts?.wholeChain });
     if (!patch) return;
     const snapshot = { ...task };
     const unchecked = uncheckedForSkip(get().subtasksOf(id));
@@ -12785,7 +12787,7 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
     const skipping = [...before.keys()];
     skipping.forEach(id => get().subtasksOf(id).filter(s => s.completed).forEach(s => before.set(s.id, { ...s })));
     dbTransaction(() => {
-      skipping.forEach(id => get().skipNextRecurrence(id, { registerUndo: false }));
+      skipping.forEach(id => get().skipNextRecurrence(id, { registerUndo: false, wholeChain: skipsWholeChain(before.get(id)!) }));
     });
     get().setLastAction({
       announce: true,

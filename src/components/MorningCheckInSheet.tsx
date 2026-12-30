@@ -20,6 +20,7 @@ import { BUTTON_LABEL } from '../copy/shared';
 import { HoverTouchable } from './HoverTouchable';
 import { taskById } from '../utils/taskRows';
 import { skipLandsOn } from '../utils/taskSkip';
+import { skipsWholeChain } from '../utils/chain';
 import { formatScheduledDate, occurrenceMoment } from '../utils/dateUtils';
 import { useSettingsStore } from '../store/useSettingsStore';
 
@@ -192,7 +193,7 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
 
   // The date the skip writes, in words a screen reader can say after "Moves to".
   const skipTarget = (task: Task) => {
-    const iso = skipLandsOn(task, useSettingsStore.getState().dayResetTime);
+    const iso = skipLandsOn(task, useSettingsStore.getState().dayResetTime, { wholeChain: skipsWholeChain(task) });
     return iso ? formatScheduledDate(iso).replace(/^(Today|Tomorrow)$/, w => w.toLowerCase()) : 'the next date';
   };
 
@@ -200,7 +201,7 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
     haptics.tap();
     animateLayout();
     const before = taskById(useTaskStore.getState().tasks, task.id) ?? task;
-    skipNextRecurrence(task.id);
+    skipNextRecurrence(task.id, { wholeChain: skipsWholeChain(task) });
     record(task, 'skip', 0, { ...before });
   };
 

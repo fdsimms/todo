@@ -105,7 +105,7 @@ describe('confirmDeleteTask', () => {
     const onDone = jest.fn();
     confirmDeleteTask(task({ recurrenceType: 'daily' }), onDone);
     buttons()['Skip this time'].onPress!();
-    expect(mockSkip).toHaveBeenCalledWith('t1');
+    expect(mockSkip).toHaveBeenCalledWith('t1', { wholeChain: true });
     expect(mockDeleteTask).not.toHaveBeenCalled();
     expect(onDone).toHaveBeenCalledTimes(1);
 

@@ -24,6 +24,21 @@ const make = (draft: Partial<TaskDraft>): Task =>
   newTaskFromDraft({ title: 'Task', ...draft }, '2026-03-01T09:00:00.000Z', ++n, false, `t${n}`);
 
 describe('skipPatch', () => {
+  it('skips the rest of a chain onto the next date when asked to', () => {
+    const task: Task = {
+      ...make({ dueDate: new Date(2030, 2, 10, 9).toISOString(), recurrenceType: 'daily' }),
+      chainEnabled: true,
+      chainItems: ['a', 'b', 'c'].map(id => ({ id, title: id })) as Task['chainItems'],
+      chainIndex: 0,
+    };
+    expect(skipPatch(task, '00:00')).toMatchObject({ chainIndex: 1 });
+    expect(skipLandsOn(task, '00:00')).toBeNull();
+    const whole = skipPatch(task, '00:00', { wholeChain: true })!;
+    expect(whole.chainIndex).toBe(0);
+    expect(new Date(whole.dueDate!).getDate()).toBe(11);
+    expect(skipLandsOn(task, '00:00', { wholeChain: true })).toBe(whole.dueDate);
+  });
+
   it('has nothing to do for a task that does not repeat', () => {
     expect(skipPatch(make({ dueDate: new Date(2026, 2, 10).toISOString() }), '00:00')).toBeNull();
   });

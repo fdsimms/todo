@@ -14,6 +14,10 @@ interface Props {
   nextDateLabel?: string;
   /** Moves to the next date with no record and no streak change, or removes the task when `skipRemoves`. Omitted for a one-off that nothing will add again. */
   onSkip?: () => void;
+  /** Skips this chain step and every one after it, to the next date. Omitted on the last step and for a task that doesn't repeat. */
+  onSkipChain?: () => void;
+  /** Recording a miss here moves to the next chain step, not the next date. */
+  missMovesToStep: boolean;
   /** `onSkip` removes this task rather than moving it: a follow-up, which its rule adds again later. */
   skipRemoves: boolean;
   /** Records a miss. Moves to the next date when the task repeats, otherwise closes it. */
@@ -68,13 +72,16 @@ const SEP = border.sm;
  * that doesn't repeat has no next date to skip to, so it gets Mark missed
  * (which closes it) and the third; a follow-up task also gets Skip.
  */
-export function CompletionOptionsMenu({ visible, anchor, nextDateLabel, onSkip, skipRemoves, onMiss, onCompleteWithoutLogging, onCompleteChain, chainStepsAfter, onSomeoneElse, takeOffCount, onTakeOff, onNextStep, onPrevStep, onEndChain, onDuplicate, onDiscuss, onClose }: Props) {
+export function CompletionOptionsMenu({ visible, anchor, nextDateLabel, onSkip, onSkipChain, missMovesToStep, skipRemoves, onMiss, onCompleteWithoutLogging, onCompleteChain, chainStepsAfter, onSomeoneElse, takeOffCount, onTakeOff, onNextStep, onPrevStep, onEndChain, onDuplicate, onDiscuss, onClose }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const card = useCardSheet();
   // "Moves to tomorrow", "Moves to Friday": the day words read mid-sentence in lowercase.
   const moveTarget = nextDateLabel ? nextDateLabel.replace(/^(Today|Tomorrow)$/, w => w.toLowerCase()) : 'the next date';
-  const missDetail = onSkip && !skipRemoves ? `Records a miss and moves to ${moveTarget}.` : 'Records a miss and closes the task.';
+  const movesOn = (onSkip && !skipRemoves) || onSkipChain;
+  const missDetail = missMovesToStep ? 'Records a miss and moves to the next step.'
+    : movesOn ? `Records a miss and moves to ${moveTarget}.`
+    : 'Records a miss and closes the task.';
 
   // The two miss rows sit together, so "Mark missed" and "Mark missed and end the chain" read as the pair they are.
   const rows: MenuRow[] = [];
@@ -90,6 +97,9 @@ export function CompletionOptionsMenu({ visible, anchor, nextDateLabel, onSkip, 
   }
   if (onSkip) {
     rows.push({ key: 'skip', icon: 'play-skip-forward-outline', label: 'Skip this time', detail: skipRemoves ? 'Removes this one. Nothing is recorded.' : `Moves to ${moveTarget}. Nothing is recorded.`, feedback: haptics.tap, onPress: onSkip });
+  }
+  if (onSkipChain) {
+    rows.push({ key: 'skipChain', icon: 'play-skip-forward-outline', label: 'Skip entire chain', detail: `Moves to ${moveTarget} and starts the chain over. Nothing is recorded.`, feedback: haptics.tap, onPress: onSkipChain });
   }
   if (onMiss) {
     rows.push({ key: 'miss', icon: 'close-circle-outline', label: 'Mark missed', detail: missDetail, feedback: haptics.impactMedium, onPress: onMiss, miss: true });

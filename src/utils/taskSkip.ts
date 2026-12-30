@@ -61,12 +61,17 @@ export function uncheckedForSkip(subtasks: readonly Task[]): Task[] {
     .map(sub => ({ ...sub, completed: false, completedAt: null, missedAt: null, doneByOtherAt: null }));
 }
 
+export interface SkipOptions {
+  /** Skips this chain step and every one after it: on to the next occurrence, at step one. */
+  wholeChain?: boolean;
+}
+
 /**
  * The patch that rolls `task` onto its next occurrence, or null when it has
  * none (no repeat, or a schedule that has ended). Written with the store's
  * SKIP_POSTPONE: a skip is not the person ducking the task.
  */
-export function skipPatch(task: Task, dayResetTime: string): Partial<Task> | null {
+export function skipPatch(task: Task, dayResetTime: string, opts?: SkipOptions): Partial<Task> | null {
   if (task.recurrenceType === 'none') return null;
   // This rolls the row onto its next occurrence *in place* rather than
   // spawning a fresh one, so it's the one other place (besides completeTask
@@ -90,7 +95,7 @@ export function skipPatch(task: Task, dayResetTime: string): Partial<Task> | nul
   // cycle of the recurrence on a step that isn't scheduled at all.
   const chainAdvances = task.chainEnabled && task.chainItems.length > 0;
   const atChainEnd = chainAdvances && task.chainIndex >= task.chainItems.length - 1;
-  if (chainAdvances && !atChainEnd) {
+  if (chainAdvances && !atChainEnd && !opts?.wholeChain) {
     // With per-step scheduling the step being skipped occupies a day of its
     // own, so moving the position isn't enough — the date has to move with
     // it or the next step stays parked on the day the skipped one had.
@@ -155,8 +160,8 @@ export function skipPatch(task: Task, dayResetTime: string): Partial<Task> | nul
  * a rule with no next occurrence. Asks `skipPatch` rather than the recurrence engine, so what a
  * menu says and what the skip then writes can't disagree.
  */
-export function skipLandsOn(task: Task, dayResetTime: string): string | null {
-  const patch = skipPatch(task, dayResetTime);
+export function skipLandsOn(task: Task, dayResetTime: string, opts?: SkipOptions): string | null {
+  const patch = skipPatch(task, dayResetTime, opts);
   const due = patch?.dueDate ?? patch?.deferUntil;
   return due && due !== task.dueDate ? due : null;
 }
