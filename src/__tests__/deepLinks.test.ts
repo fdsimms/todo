@@ -1018,6 +1018,13 @@ describe('openInAppUrl', () => {
   });
 
   // The blood pressure request's link: the weight link's shape, and its own screen.
+  it('keeps you on the screen after a widget tile’s sheet (stay=1)', () => {
+    expect(openInAppUrl('dundundun://weight?log=1&stay=1')).toBe(true);
+    expect(mockResetToWeight).toHaveBeenCalledWith(true, true);
+    expect(openInAppUrl('dundundun://bloodpressure?log=1&stay=1')).toBe(true);
+    expect(mockResetToBloodPressure).toHaveBeenCalledWith(true, true);
+  });
+
   it('opens Blood pressure, with the sheet only for log=1, and never as the weight link', () => {
     expect(isBloodPressureUrl('dundundun://bloodpressure')).toBe(true);
     expect(isBloodPressureUrl('dundundun://bloodpressure?log=1')).toBe(true);
@@ -1028,7 +1035,7 @@ describe('openInAppUrl', () => {
     expect(linkIconFor('dundundun://bloodpressure')).toBe('pulse-outline');
 
     expect(openInAppUrl('dundundun://bloodpressure?log=1')).toBe(true);
-    expect(mockResetToBloodPressure).toHaveBeenCalledWith(true);
+    expect(mockResetToBloodPressure).toHaveBeenCalledWith(true, false);
     expect(mockResetToWeight).not.toHaveBeenCalled();
   });
 

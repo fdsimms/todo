@@ -394,6 +394,23 @@ export function WeightScreen() {
     </Text>
   );
 
+  // Rendered at the same place in the tree by both returns below (after
+  // `addButton`). Health's read finishing swaps one return for the other, and a
+  // sheet at a different place is unmounted and mounted again: iOS then never
+  // presents it, and the "+" does nothing from then on. Both sheets are in
+  // both, since the header's goal button is.
+  const sheets = (
+    <>
+      <LogWeightSheet visible={logOpen} onClose={closeLog} />
+      <WeightGoalSheet
+        visible={goalOpen}
+        onClose={() => setGoalOpen(false)}
+        currentKg={latest?.kilograms ?? null}
+        onLogWeight={openLog}
+      />
+    </>
+  );
+
   if (readings.length === 0) {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -430,19 +447,7 @@ export function WeightScreen() {
         )}
         </PageColors>
         {addButton}
-        <LogWeightSheet visible={logOpen} onClose={closeLog} />
-        {/* Mounted here as well as in the main branch: the header (and so its
-            goal action) is shared by every branch, and a button whose sheet
-            isn't mounted does nothing at all. The sheet's own first line says
-            a goal needs a weigh-in to measure from, and `onLogWeight` is what
-            lets someone actually record one without first backing out to this
-            screen's own empty state. */}
-        <WeightGoalSheet
-          visible={goalOpen}
-          onClose={() => setGoalOpen(false)}
-          currentKg={latest?.kilograms ?? null}
-          onLogWeight={openLog}
-        />
+        {sheets}
       </View>
     );
   }
@@ -627,14 +632,8 @@ export function WeightScreen() {
         {healthLink}
       </ScrollView>
       </PageColors>
-      <LogWeightSheet visible={logOpen} onClose={closeLog} />
-      <WeightGoalSheet
-        visible={goalOpen}
-        onClose={() => setGoalOpen(false)}
-        currentKg={latest?.kilograms ?? null}
-        onLogWeight={openLog}
-      />
       {addButton}
+      {sheets}
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
     </View>

@@ -726,6 +726,16 @@ export function isWeightUrl(url: string): boolean {
   return typeof url === 'string' && WEIGHT_RE.test(url.trim());
 }
 
+/**
+ * Does a `weight` or `bloodpressure` link say to stay on that screen once its
+ * sheet closes (`stay=1`)? The Links widget's tiles do: nobody asked for them
+ * from a tab, so there is none to hand back to.
+ */
+export function logUrlWantsStay(url: string): boolean {
+  const query = url.split('?')[1];
+  return query !== undefined && parseQuery(query).stay === '1';
+}
+
 /** Does a weight link ask for the recording sheet on arrival? */
 export function weightUrlWantsLog(url: string): boolean {
   if (typeof url !== 'string') return false;
@@ -1102,11 +1112,11 @@ export function openInAppUrl(url: string | null | undefined): boolean {
     return true;
   }
   if (isWeightUrl(url)) {
-    resetToWeight(weightUrlWantsLog(url));
+    resetToWeight(weightUrlWantsLog(url), logUrlWantsStay(url));
     return true;
   }
   if (isBloodPressureUrl(url)) {
-    resetToBloodPressure(bloodPressureUrlWantsLog(url));
+    resetToBloodPressure(bloodPressureUrlWantsLog(url), logUrlWantsStay(url));
     return true;
   }
   if (isProjectsUrl(url)) {

@@ -307,7 +307,17 @@ enum LinksWidgetScreen: String, AppEnum {
         }
     }
 
-    var url: URL { URL(string: "dundundun://open?screen=\(rawValue)")! }
+    /// Weight and Blood pressure open with their recording sheet up (the
+    /// owner's choice, over opening the screen alone and over Mood as well,
+    /// 30 December 2026). `stay` leaves you on that screen when the sheet
+    /// closes, instead of going back to whichever tab the app was left on.
+    var url: URL {
+        switch self {
+        case .weight: return URL(string: "dundundun://weight?log=1&stay=1")!
+        case .bloodPressure: return URL(string: "dundundun://bloodpressure?log=1&stay=1")!
+        default: return URL(string: "dundundun://open?screen=\(rawValue)")!
+        }
+    }
 }
 
 /// The screens a widget draws: the picked ones in the order picked, each once,

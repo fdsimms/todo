@@ -243,6 +243,11 @@ export function BloodPressureScreen() {
     </CardSection>
   );
 
+  // At the same place in both returns below, after `addButton`: a sheet that
+  // moves when Health's read finishes is remounted and iOS never presents it
+  // (WeightScreen's `sheets`).
+  const sheet = <LogBloodPressureSheet visible={logOpen} onClose={closeLog} />;
+
   // A screen with pulses and no readings is still a screen with something to
   // show, so the empty state is for neither.
   if (readings.length === 0 && standalone.length === 0) {
@@ -274,7 +279,7 @@ export function BloodPressureScreen() {
         )}
         </PageColors>
         {addButton}
-        <LogBloodPressureSheet visible={logOpen} onClose={closeLog} />
+        {sheet}
       </View>
     );
   }
@@ -401,8 +406,8 @@ export function BloodPressureScreen() {
         {healthLink}
       </ScrollView>
       </PageColors>
-      <LogBloodPressureSheet visible={logOpen} onClose={closeLog} />
       {addButton}
+      {sheet}
       <ScrollToTopButton {...scrollTop.buttonProps} />
       {pullSearch.sheet}
     </View>

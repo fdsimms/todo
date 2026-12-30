@@ -5,7 +5,8 @@ import { resolveScreen } from '../utils/screenLinks';
 
 // The Links widget names each screen by its route (`LinksWidgetScreen` in
 // targets/todo-widget/WidgetConfigIntents.swift) and opens it with
-// `dundundun://open?screen=<route>`. Swift can't be compiled here, so this reads
+// `dundundun://open?screen=<route>`, apart from the two that open a recording
+// sheet. Swift can't be compiled here, so this reads
 // the enum's source: a route renamed or removed in the app fails here, not as a
 // tile that does nothing on someone's Home Screen.
 const source = readFileSync(join(__dirname, '..', '..', 'targets', 'todo-widget', 'WidgetConfigIntents.swift'), 'utf8');
@@ -28,6 +29,14 @@ describe('Links widget screens', () => {
 
   it.each(cases.map(c => [c.name, c.route]))('%s opens a screen the app resolves (%s)', (_name, route) => {
     expect(resolveScreen(route, destinations)).toBe(route);
+  });
+
+  // What the app does with these two links is deepLinks.test.ts's to check.
+  it.each([
+    ['weight', 'dundundun://weight?log=1&stay=1'],
+    ['bloodPressure', 'dundundun://bloodpressure?log=1&stay=1'],
+  ])('%s opens its recording sheet and stays on its screen', (name, url) => {
+    expect(enumBody).toContain(`case .${name}: return URL(string: "${url}")!`);
   });
 
   it('gives every case a label', () => {

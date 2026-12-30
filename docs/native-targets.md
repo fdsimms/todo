@@ -108,7 +108,8 @@ the two runs compare exactly, which is how to prove a refactor left a target unc
   tile with `.primary` content outside full-colour rendering: a tinted or clear Home Screen flattens colour
   to alpha, so an opaque tile with a coloured glyph came out as a blank white block. Each tile opens
   `dundundun://open?screen=<route>`; `LinksWidgetScreen`'s raw values are routes, and `widgetLinks.test.ts`
-  fails for one the app no longer resolves. Add a screen to the picker by adding a case there.
+  fails for one the app no longer resolves. The Weight and Blood pressure tiles are the exception: they
+  open `weight?log=1&stay=1` and `bloodpressure?log=1&stay=1`, so the recording sheet is up on arrival. Add a screen to the picker by adding a case there.
   A tile's icon is its menu row's, checked by the same test, and its color is the section color of its part of
   the app (`area`).
 - **A widget draws the app's own icons as shapes, not from the font.** `BeatIconShape` (`WidgetShared.swift`)
