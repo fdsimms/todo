@@ -32,6 +32,7 @@ import {
   goalDirection,
   goalPace,
   goalProgress,
+  MAINTAIN_BAND_KG,
   pacePlotPoints,
   weightSinceGoalStart,
 } from '../utils/weightGoal';
@@ -42,6 +43,7 @@ import { useRouteArrival } from '../hooks/useRouteArrival';
 import { usePullToSearch } from '../hooks/usePullToSearch';
 import { HubPills } from '../components/HubPills';
 import { CardSection } from '../components/CardSection';
+import { HoverTouchable } from '../components/HoverTouchable';
 import { EmptyState } from '../components/EmptyState';
 import { WeightChart, WeightChartGhost } from '../components/WeightChart';
 import { GhostBlock, GhostText, Skeleton } from '../components/Skeleton';
@@ -505,8 +507,29 @@ export function WeightScreen() {
         {rangeRow}
 
         {goal !== null && (
-          <CardSection title="Your goal" tone="purple">
-            <View style={styles.block}>
+          <CardSection
+            title="Your goal"
+            tone="purple"
+            right={(
+              <HoverTouchable
+                onPress={openGoal}
+                hitSlop={8}
+                activeOpacity={interaction.activeOpacity}
+                accessibilityRole="button"
+                accessibilityLabel="Edit your weight goal"
+              >
+                <Text style={[styles.headingAction, { color: colors.sections.purple.ink }]}>Edit</Text>
+              </HoverTouchable>
+            )}
+          >
+            {/* The whole card opens the goal sheet. Not one VoiceOver element, so the
+                bar and the tiles are still read; Edit above is its button there. */}
+            <TouchableOpacity
+              style={styles.block}
+              onPress={openGoal}
+              activeOpacity={interaction.activeOpacity}
+              accessible={false}
+            >
               {progress === null ? (
                 <Text style={styles.finding}>
                   Nothing recorded since you set this goal. Record a weight to see
@@ -525,12 +548,16 @@ export function WeightScreen() {
                     progress={Math.max(progress.fraction, GOAL_BAR_MIN_FILL)}
                     height={GOAL_BAR_HEIGHT}
                     style={styles.goalTrack}
-                    accessibilityLabel={`${Math.round(progress.fraction * 100)} percent of the way from ${formatWeight(goal.startKg, unit)} to ${formatWeight(goal.targetKg, unit)}`}
+                    accessibilityLabel={goalDirection(goal) === 'maintain'
+                      ? `Holding at ${formatWeight(goal.targetKg, unit)}`
+                      : `${Math.round(progress.fraction * 100)} percent of the way from ${formatWeight(goal.startKg, unit)} to ${formatWeight(goal.targetKg, unit)}`}
                   />
 
                   {progress.reached ? (
                     <Text style={styles.goalLine}>
-                      Reached, from {formatWeight(goal.startKg, unit)}.
+                      {goalDirection(goal) === 'maintain'
+                        ? `Within ${formatWeight(MAINTAIN_BAND_KG, unit)} of your goal.`
+                        : `Reached, from ${formatWeight(goal.startKg, unit)}.`}
                     </Text>
                   ) : (
                     <View style={styles.goalStatRow}>
@@ -579,7 +606,7 @@ export function WeightScreen() {
                   <Text style={styles.chartCaption}>{GOAL_CAPTION}</Text>
                 </>
               )}
-            </View>
+            </TouchableOpacity>
           </CardSection>
         )}
 
@@ -751,6 +778,8 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   // which stay the record — the rule ContrastBars states for its own pair.
   goalTrack: { marginTop: spacing.md, marginBottom: spacing.sm },
   goalTrackGhost: { height: GOAL_BAR_HEIGHT, borderRadius: GOAL_BAR_HEIGHT / 2 },
+  // Level with the heading it is beside.
+  headingAction: { fontSize: font.md, fontWeight: fontWeight.semibold, paddingTop: 3 },
   goalLine: { fontSize: font.sm, color: colors.textSecondary, lineHeight: 20 },
   goalStatRow: { flexDirection: 'row', gap: spacing.sm },
   goalStatCell: {

@@ -463,10 +463,17 @@ export function SleepScreen() {
                 {goal !== null && ' The dashed line is your goal.'}
               </Text>
               {goal !== null && summary.atGoal !== null ? (
-                <Text style={[styles.finding, styles.goalLine]}>
-                  {summary.atGoal} of {summary.nights} {summary.nights === 1 ? 'day' : 'days'} recorded reached{' '}
-                  {formatSleepDuration(goal)}.
-                </Text>
+                <TouchableOpacity
+                  onPress={openGoal}
+                  activeOpacity={interaction.activeOpacity}
+                  accessibilityRole="button"
+                  accessibilityHint="Edits your sleep goal"
+                >
+                  <Text style={[styles.finding, styles.goalLine]}>
+                    {summary.atGoal} of {summary.nights} {summary.nights === 1 ? 'day' : 'days'} recorded reached{' '}
+                    {formatSleepDuration(goal)}.
+                  </Text>
+                </TouchableOpacity>
               ) : (
                 <View style={styles.goalAction}>
                   <InlineAction label="Set a sleep goal" icon="target" onPress={openGoal} />
