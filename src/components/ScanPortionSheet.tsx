@@ -523,6 +523,7 @@ export function ScanPortionSheet({ visible, foods, slot, at, mealPlanEntryId, on
                   panel={panel}
                   foodName={food.label}
                   onEdit={food.productId || food.itemId ? () => { Keyboard.dismiss(); setFactsKey(food.key); } : undefined}
+                  onSave={food.productId || food.itemId ? next => { savePanel(food, next); } : undefined}
                 />
                 <View style={styles.inputRow}>
                   <TextField

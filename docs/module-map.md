@@ -434,7 +434,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/nutrientLog.ts` — isNutrientOnlyEntry, nutrientOnlyKey, nutrientOnlyEntryOf, NutrientHelping, nutrientHelping
 - `src/utils/nutrientTaskBar.ts` — NutrientTaskBar, nutrientTaskBar, NutrientTaskLine, nutrientTaskLine, nutrientsCoveredByTasks
 - `src/utils/nutritionEstimate.ts` — ESTIMATE_DESCRIPTION_MAX_LENGTH, ESTIMATE_FIELD_MAX_LENGTH, ESTIMATE_AMOUNT_MAX_LENGTH, MAX_ESTIMATE_QUESTIONS, ESTIMATE_REQUEST_MAX_LENGTH, EstimateBasis, EstimateContextFood, MAX_CONTEXT_FOODS, EstimateConfidence, EstimateQuestion, +9 more
-- `src/utils/nutritionPanelForm.ts` — PanelForm, NovaGroupText, novaGroupFromText, novaGroupToText, PanelFieldKey, emptyPanelForm, panelFormFrom, BasisSwitch, switchPanelBasis, preferPerServing, +12 more
+- `src/utils/nutritionPanelForm.ts` — PanelForm, NovaGroupText, novaGroupFromText, novaGroupToText, PanelFieldKey, emptyPanelForm, panelFormFrom, BasisSwitch, statedServingMl, basisFactor, +15 more
 - `src/utils/nutritionParse.ts` — NutrientSourceUnit, NUTRIENT_STORED_UNIT, SALT_TO_SODIUM, readSourceUnit, readSourceNumber, convertNutrientAmount, readOffNutrition, readFdcNutrition, readFdcPortions
 - `src/utils/nutritionSanity.ts` — PanelWarning, panelWarnings, unreviewedPanelWarnings
 - `src/utils/nutritionStats.ts` — NutritionCounts, NutrientAverage, LoggedFood, SourceMix, EMPTY_NUTRITION_COUNTS, EMPTY_SOURCE_MIX, nutritionCounts, ProduceAverage, produceAverage, nutrientAverages, +13 more
@@ -453,6 +453,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/pagePager.ts` — PAGE_TURN_FRACTION, PAGE_FLING_VELOCITY, pageTurnFor, clampPagePosition, MAX_QUEUED_TURNS, queueTurn
 - `src/utils/paintSelect.ts` — PaintRowRect, PAINT_GUTTER_WIDTH, PAINT_HOLD_MS, ROW_HIT_SLOP, rowIdAtY, rowIdsBetween
 - `src/utils/panOil.ts` — PAN_OIL_SHARE, DEEP_FRY_SHARE, isCookingFat, CookMethod, stepsCookMethod, FatCooking, fatCooking, panOilShare
+- `src/utils/panelFix.ts` — MAX_FIX_FIELDS, PanelFix, panelFix, PanelFixResult, applyPanelFix
 - `src/utils/pantryBulk.ts` — PantryBulkAction, PantryBulkTargets, partitionPantryEntries, pantryBulkLabel, applyPantryBulk
 - `src/utils/pantryCheckTasks.ts` — MAX_PANTRY_CHECK_TASKS, PANTRY_CHECK_GRACE_DAYS, pantryCheckTitle, pantryCheckItemId, pantryCheckLinkUrl, pantryCheckLapse, pantryCheckAnswers, PantryCheckWant, wantedPantryChecks, stalePantryCheckTasks, +1 more
 - `src/utils/pantryIndex.ts` — PantryIndexEntry, MAX_PANTRY_INDEX_ENTRIES, buildPantryIndex, QueuedDisposal, parseQueuedDisposals, resolveQueuedPantryItem, PlannedDisposal, planQueuedDisposals

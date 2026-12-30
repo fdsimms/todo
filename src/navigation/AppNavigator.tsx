@@ -712,6 +712,7 @@ export default function AppNavigator() {
 
   const insets = useSafeAreaInsets();
   const fabHand = useSettingsStore(state => state.fabHand);
+  const showTabNames = useSettingsStore(state => state.showTabNames);
   const screenOptions = useMemo(() => ({
     headerShown: false,
     tabBarStyle: {
@@ -726,8 +727,13 @@ export default function AppNavigator() {
     // One arrangement at every width: beside the icon, a label is a different
     // size of target on each tab.
     tabBarLabelPosition: 'below-icon' as const,
+    // Each tab keeps its accessibility label, so VoiceOver still names it.
+    tabBarShowLabel: showTabNames,
+    // A tab's contents start at the top of the bar, so a lone icon takes the
+    // whole height to sit level with the add button.
+    tabBarIconStyle: showTabNames ? undefined : { flex: 1 },
     tabBarItemStyle: { justifyContent: 'center' as const },
-  }), [colors, insets.bottom, fabHand]);
+  }), [colors, insets.bottom, fabHand, showTabNames]);
 
   // The stack and its screens, made again only when something they are given
   // changes (the theme, the sidebar). Inline it was a new element on every
