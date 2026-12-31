@@ -64,8 +64,12 @@ describe('tailHeightFor', () => {
     expect(tailHeightFor({ ...base, lines: 3 })).toBe(27);
   });
 
-  it('holds to the room before the next entry', () => {
-    expect(tailHeightFor({ ...base, lines: 3, room: 10 })).toBe(10);
+  it('ends at the last whole line that fits before the next entry', () => {
+    expect(tailHeightFor({ ...base, lines: 3, room: 24 })).toBe(12);
+  });
+
+  it('is 0 when the room before the next entry holds no further line', () => {
+    expect(tailHeightFor({ ...base, lines: 3, room: 10 })).toBe(0);
   });
 
   it('is 0 when there is no room or too little to see', () => {

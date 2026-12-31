@@ -143,7 +143,7 @@ function blockShape(column: MultiDayColumn, entryIndex: number, placement: Casca
   const blockWidth = placement.split && columnWidth > 0
     ? laneBox(entry, columnWidth - gapLeft - COLUMN_GAP, RAIL_STEP).width
     : columnWidth > 0 ? columnWidth - inset - gapLeft - COLUMN_GAP - stackShift : Infinity;
-  // A short event with free time under it lets a long title run on into a striped
+  // A short event with free time under it lets a long title run on into an outlined
   // tail below the block. Only when nothing else shares its column.
   const tailLimit = entry.kind !== 'task' && !isRail && !entry.instant && entry.calendarCount === 1
     && roomyLines === 1 && titleTop === 0 && Number.isFinite(blockWidth)
@@ -528,7 +528,7 @@ export const MultiDayTimeline = React.memo(forwardRef<TimelineFabHandle, Props>(
                       style={[
                         styles.block,
                         // The title runs past the foot of the block into the tail under it.
-                        tail > 0 && styles.blockSpill,
+                        tail > 0 && styles.blockTailed,
                         isTask ? [styles.blockTask, entry.done && styles.blockTaskDone, roomyLines > 1 && styles.blockTaskRoomy, showBox && styles.blockTaskBoxed] : styles.blockEvent,
                         tint !== null && { backgroundColor: tint },
                         isRail && [styles.railHeader, !isTask && { borderLeftColor: tintFor(railBase, RAIL_ALPHA) ?? railBase }],
@@ -1151,9 +1151,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   blockEvent: {
     backgroundColor: colors.bgTertiary,
   },
-  // A block whose title runs on into its tail: nothing clips the lines below its foot.
-  blockSpill: {
+  // A block whose title runs on into its tail: nothing clips the lines below its foot,
+  // and the corner the tail's right edge starts from is square.
+  blockTailed: {
     overflow: 'visible',
+    borderBottomRightRadius: 0,
   },
   // The off-screen copy of a title that is measured for its line count, laid out at the block's text width.
   titleMeasure: {

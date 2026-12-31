@@ -135,16 +135,17 @@ completions, which made it read as one more task list. What it does now:
   uncovered 20 minutes, or deeper than three) falls back to side-by-side lanes, so every event
   stays on screen and tappable, with no hidden "+N" count. Blocks carry no times or location (the grid is the time), the weekday
   sits over the date, and the captions above the axis are bare counts.
-- **A short event's title runs on into a striped tail, in Day, 3 Day and Week** (`EventTail`,
+- **A short event's title runs on into an outlined tail, in Day, 3 Day and Week** (`EventTail`,
   `tailLimitMinutes` and `tailHeightFor` in `eventTail.ts`). A block under about 36pt shows one line of
   title, so most of a half-hour event's title was an ellipsis. When the title wraps to more lines (read off
   screen by `TitleLineMeasurer`, since React Native can't say without drawing it) and nothing else shares the
-  event's column, the rest of the title continues into diagonal stripes under the block, up to three lines.
-  The strip is not part of the event: it takes no time, a tap on it opens the event, and it stops
-  at the next entry's start, so it never overlaps one (with no room, the block looks as it always did, and
-  with some it is a shorter strip ending in an ellipsis). Any overlap, a task, a rail, an instant, a merged
-  event or a block being dragged gets none. The stripe sits at the far end of its tile so none starts
-  in the corner under the block, where it read as a rounded corner and made the event look taller.
+  event's column, the rest of the title continues below the block, up to three lines, inside an unfilled
+  outline with a right and a bottom edge (the owner's choice, 31 December 2026, over diagonal stripes and a
+  fainter outline). The block squares its bottom right corner so the right edge runs straight down from it.
+  The tail is not part of the event: it takes no time, a tap on it opens the event, and it stops
+  at the next entry's start, so it never overlaps one. It ends just under the last whole line that fits
+  there, and is left off when no further line does, so there is never an outline with no title in it. Any
+  overlap, a task, a rail, an instant, a merged event or a block being dragged gets none.
   Day's short block is under about 35pt and it keeps its lane's inset, so it is the same rule.
   The title needs a height of its own for that: laid out with none inside the block, Yoga measures it at most as tall as the block's inside and iOS cuts it to the lines that fit, so the tail drew but stayed empty.
 - **A long entry is a rail, in Day and 3 Day** (`TimelineEntry.rail`, `assignRails`): one of four
