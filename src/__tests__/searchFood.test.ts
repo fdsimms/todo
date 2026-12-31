@@ -5,6 +5,7 @@ import {
   usualFoodActions,
   type SearchFoodSources,
 } from '../utils/searchFood';
+import { piecePortion, withPieceWeight } from '../utils/pieceWeight';
 import type { FoodLogEntry, FoodNutrition, SavedMeal } from '../types';
 
 const NOW = new Date(2026, 3, 10, 9);
@@ -115,6 +116,28 @@ describe('searchFoodActions', () => {
   it('offers at most two rows', () => {
     const entries = ['Rice', 'Rice cake', 'Rice pudding'].map(label => entry(8, { label }));
     expect(searchFoodActions('rice', sources({ entries }))).toHaveLength(2);
+  });
+});
+
+describe('a saved piece weight', () => {
+  const pieced = withPieceWeight({ ...panel, basis: 'per100g', amounts: { calorieKcal: 250 }, portions: [] }, 7, 70)!;
+  const chicken = entry(8, { label: 'Popcorn chicken', itemId: 'pc', quantity: '100g', grams: 100, nutrition: { ...pieced, servingText: '100g' } });
+  const s = () => sources({ entries: [chicken], panelFor: () => pieced });
+
+  it.each(['7 popcorn chicken', '7 pieces of popcorn chicken', '7 pieces popcorn chicken'])('logs %s as 70 g', query => {
+    const [row] = searchFoodActions(query, s());
+    expect(row.measurement).toMatchObject({ quantity: '7 pieces', grams: 70 });
+  });
+
+  it('replaces the old piece row', () => {
+    const again = withPieceWeight(pieced, 1, 12)!;
+    expect(again.portions).toEqual([{ amount: 1, label: 'piece', grams: 12, custom: true }]);
+    expect(piecePortion(again)?.grams).toBe(12);
+  });
+
+  it('is refused where a piece could not be measured', () => {
+    expect(withPieceWeight({ ...panel, servingGrams: null, portions: [] }, 1, 10)).toBeNull();
+    expect(withPieceWeight(pieced, 0, 10)).toBeNull();
   });
 });
 

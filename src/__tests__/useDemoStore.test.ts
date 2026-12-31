@@ -4550,6 +4550,11 @@ describe('demo seed — groceries, recipes, meals and the fridge', () => {
     ]);
   });
 
+  it('seeds a food with a saved weight of one piece', () => {
+    const lemons = useGroceryStore.getState().items.find(i => i.name === 'Lemons')!;
+    expect(lemons.nutrition!.portions).toEqual([{ amount: 1, label: 'piece', grams: 58, custom: true }]);
+  });
+
   it('seeds a raw panel with a cooked ratio, so a cooked weight can be logged against it', () => {
     // Without one in the seed, the raw/cooked unit is a feature nothing shows.
     const rice = useGroceryStore.getState().items.find(i => i.nameKey === 'rice')!;

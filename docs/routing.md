@@ -234,6 +234,7 @@ here names a file it is the authority: the two maps are indexes, not write-ups.
 | the iOS Live Activity | `src/utils/liveActivity.ts` (+ `tripLiveActivity.ts`, `leaveLiveActivity.ts`, `alarmLiveActivity.ts`) |
 | search ranking and the quick-search sheet | `src/utils/fuzzySearch.ts` + `src/utils/quickSearch.ts` |
 | logging a food from search ("2 eggs", "usual breakfast", the usuals an empty search shows) | `src/utils/searchFood.ts` (what a row offers) + `src/utils/searchFoodSources.ts` + `UsualFoodRows`. Only foods already logged and saved meals, so search never looks a food up or guesses a figure; an amount it cannot measure exactly opens the add sheet |
+| what one piece of a food weighs ("7 pieces") | `src/utils/pieceWeight.ts` (the portion row named "piece") + `PieceWeightRow` in the food log sheet; search reads a count in it (`searchFood.ts`) |
 | the numbers on the Stats screen | `src/utils/stats.ts` (+ `cookingStats.ts`, `nutritionStats.ts`) |
 | planning a week of work | `src/utils/weekPlan.ts` |
 | anything not listed here, in the logic layer | `docs/module-map.md` — every logic module and what it exports |

@@ -622,6 +622,8 @@ export function isNutrientUnitOption(option: FoodUnitOption): boolean {
 export function composeFoodAmount(numberText: string, unit: FoodUnitOption | undefined): string {
   const n = resolveAmountMath(numberText).trim();
   if (!n || !unit) return '';
+  // "7 pieces", not "7 piece": the one unit whose suffix this app writes itself.
+  if (unit.key === 'piece') return `${n} ${Number(n) === 1 ? 'piece' : 'pieces'}`;
   return `${n}${unit.suffix}`;
 }
 
@@ -644,6 +646,7 @@ export function parseFoodAmount(raw: string, options: FoodUnitOption[]): { numbe
   for (const option of options) {
     if (option.key === 'g' ? (word === 'g' || word === 'gram' || word === 'grams') :
       option.key === 'serving' ? word.startsWith('serving') :
+        option.key === 'piece' ? /^pieces?$/.test(word) :
         option.key === 'cal' ? /^(?:k?cals?|calories)$/.test(word) :
         word === option.label.toLowerCase()) {
       return { number: numberText, unitKey: option.key };

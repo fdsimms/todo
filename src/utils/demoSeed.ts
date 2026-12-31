@@ -5635,6 +5635,17 @@ function seedGroceries(recipes: DemoRecipes, today: Date): void {
     sourceId: '168462',
     recordedAt: subDays(today, 30).toISOString(),
   });
+  // A saved "weight of one" (pieceWeight.ts), so "piece" is a unit somewhere.
+  setItemNutrition(itemNamed('Lemons').id, {
+    basis: 'per100g',
+    servingGrams: null,
+    servingText: null,
+    amounts: { calorieKcal: 29, proteinG: 1.1, carbsG: 9.3, fatG: 0.3 },
+    portions: [{ amount: 1, label: 'piece', grams: 58, custom: true }],
+    source: 'manual',
+    sourceId: null,
+    recordedAt: subDays(today, 20).toISOString(),
+  });
   setItemNutrition(itemNamed('Bananas').id, {
     basis: 'per100g',
     servingGrams: null,
