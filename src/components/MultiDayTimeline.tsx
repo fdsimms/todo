@@ -48,6 +48,17 @@ const HOUR_ROW_HEIGHT = 16;
 const GUTTER_WIDTH = 36;
 /** The screen's edge to the first and last column: the days are what this view is for. */
 const EDGE_INSET = spacing.xs;
+/*
+ * Seven across, a column is about 50pt and every point goes to its title: hours
+ * as "1p", no edge inset, a point between blocks, and titles in a lighter face
+ * cut at the edge with no "…" (the owner's choice, 31 December 2026, over the
+ * 3 Day view's spacing, which left "UPS…" and "Fran…").
+ */
+const NARROW_GUTTER_WIDTH = 24;
+const NARROW_COLUMN_GAP = 1;
+const NARROW_BLOCK_PADDING_X = 2;
+const columnGapFor = (narrow: boolean) => (narrow ? NARROW_COLUMN_GAP : COLUMN_GAP);
+const paddingFor = (narrow: boolean) => (narrow ? NARROW_BLOCK_PADDING_X : BLOCK_PADDING_X);
 /** How far each step of an overlap sits in from the one beneath it. */
 const CASCADE_STEP = 22;
 /** The week view's step: a column is about 50pt, so 22pt would leave a covered block 28pt of title. */
@@ -82,8 +93,8 @@ const TASK_BOX_GAP = 5;
 const MIN_GRIP_BLOCK_HEIGHT = 30;
 /** What a title's text gives up of its block's width, on each side. */
 const BLOCK_PADDING_X = 3;
-/** The name these titles' line counts are kept under (`useTitleLines`). */
-const TITLE_STYLE = 'columns';
+/** The names these titles' line counts are kept under (`useTitleLines`), one per face. */
+const titleStyleName = (narrow: boolean) => (narrow ? 'week' : 'columns');
 
 /**
  * The columns' whole width as last laid out, for a page's first render. A page
@@ -128,21 +139,22 @@ export interface MultiDayColumn {
  */
 function blockShape(column: MultiDayColumn, entryIndex: number, placement: CascadePlacement, columnWidth: number, narrow: boolean) {
   const { entries } = column.timeline;
+  const columnGap = columnGapFor(narrow);
   const entry = entries[entryIndex];
   const isRail = entry.rail !== null;
   // A rail draws only its one-line header as a block; its line is drawn apart.
   const rawHeight = ((isRail ? RAIL_HEADER_MINUTES : entry.endMinutes - entry.startMinutes) / 60) * HOUR_HEIGHT;
   const blockHeight = Math.max(MIN_BLOCK_HEIGHT, rawHeight - BLOCK_GAP);
   const inset = entry.inset * RAIL_STEP;
-  const gapLeft = inset === 0 && !isRail ? COLUMN_GAP : 0;
+  const gapLeft = inset === 0 && !isRail ? columnGap : 0;
   // A rail's header stays flush with its line: stacked over another event it would step right and leave the line behind.
   const stackShift = isRail ? 0 : placement.depth * (narrow ? NARROW_CASCADE_STEP : CASCADE_STEP);
   // A title a later entry would cover starts lower down, under that entry.
   const titleTop = placement.split ? 0 : (placement.titleFrom / 60) * HOUR_HEIGHT;
   const roomyLines = !isRail && rawHeight - titleTop > MIN_BLOCK_HEIGHT * 2 ? 3 : 1;
   const blockWidth = placement.split && columnWidth > 0
-    ? laneBox(entry, columnWidth - gapLeft - COLUMN_GAP, RAIL_STEP).width
-    : columnWidth > 0 ? columnWidth - inset - gapLeft - COLUMN_GAP - stackShift : Infinity;
+    ? laneBox(entry, columnWidth - gapLeft - columnGap, RAIL_STEP).width
+    : columnWidth > 0 ? columnWidth - inset - gapLeft - columnGap - stackShift : Infinity;
   // A short event with free time under it lets a long title run on into an outlined
   // tail below the block. Only when nothing else shares its column.
   const tailLimit = entry.kind !== 'task' && !isRail && !entry.instant && entry.calendarCount === 1
@@ -161,7 +173,7 @@ function tailTitles(columns: readonly MultiDayColumn[], columnWidth: number, nar
     const cascade = cascadeEntries(column.timeline.entries);
     return column.timeline.entries.flatMap((entry, i) => {
       const { tailRoom, blockWidth } = blockShape(column, i, cascade[i], columnWidth, narrow);
-      return tailRoom >= MIN_TAIL_HEIGHT ? [{ title: entry.title, width: blockWidth - 2 * BLOCK_PADDING_X }] : [];
+      return tailRoom >= MIN_TAIL_HEIGHT ? [{ title: entry.title, width: blockWidth - 2 * paddingFor(narrow) }] : [];
     });
   });
 }
@@ -172,7 +184,7 @@ export function MultiDayTitles({ pages, narrow }: { pages: readonly (readonly Mu
   const styles = useMemo(() => makeStyles(colors), [colors]);
   if (lastColumnsWidth === 0) return null;
   const titles = pages.flatMap(columns => tailTitles(columns, lastColumnsWidth / columns.length, narrow));
-  return <TitleLineMeasurer titles={titles} style={styles.blockTitle} name={TITLE_STYLE} />;
+  return <TitleLineMeasurer titles={titles} style={[styles.blockTitle, narrow && styles.blockTitleNarrow]} name={titleStyleName(narrow)} />;
 }
 
 interface Props {
@@ -248,7 +260,7 @@ export const MultiDayTimeline = React.memo(forwardRef<TimelineFabHandle, Props>(
   // 3/7 as wide as it should be.
   const [columnsWidth, setColumnsWidth] = useState(lastColumnsWidth);
   // How many lines each short event's title wraps to at its block's width (see `EventTail`).
-  const { linesOf, note: noteLines } = useTitleLines(TITLE_STYLE);
+  const { linesOf, note: noteLines } = useTitleLines(titleStyleName(narrow));
   // One column's width as a number, for placing a block past a column's rails in
   // points (a lane's percentage can't take a fixed inset off first).
   const columnWidth = columns.length > 0 ? columnsWidth / columns.length : 0;
@@ -359,7 +371,10 @@ export const MultiDayTimeline = React.memo(forwardRef<TimelineFabHandle, Props>(
 
   const hourMarks: { minutes: number; label: string }[] = [];
   for (let m = firstMinute; m <= lastMinute; m += 60) {
-    hourMarks.push({ minutes: m, label: format(new Date(origin.getTime() + m * 60000), use24Hour ? 'HH:mm' : 'h a') });
+    const at = new Date(origin.getTime() + m * 60000);
+    const label = !narrow ? format(at, use24Hour ? 'HH:mm' : 'h a')
+      : use24Hour ? format(at, 'HH') : `${format(at, 'h')}${format(at, 'a').charAt(0).toLowerCase()}`;
+    hourMarks.push({ minutes: m, label });
   }
 
   // A rail's header takes a stronger tint (30%), so it reads as the head of its line.
@@ -369,20 +384,20 @@ export const MultiDayTimeline = React.memo(forwardRef<TimelineFabHandle, Props>(
   return (
     <View>
       <View
-        style={[styles.axis, { height: axisHeight }]}
+        style={[styles.axis, narrow && styles.edgeless, { height: axisHeight }]}
         {...responder.panHandlers}
         onTouchEnd={onAxisTouchEnd}
         onTouchCancel={onAxisTouchCancel}
       >
         {hourMarks.map(mark => (
           <View key={mark.minutes} pointerEvents="none" style={[styles.hourRow, { top: offsetFor(mark.minutes) }]}>
-            <Text style={styles.hourLabel} numberOfLines={1}>{mark.label}</Text>
+            <Text style={[styles.hourLabel, narrow && styles.hourLabelNarrow]} numberOfLines={1} adjustsFontSizeToFit={narrow}>{mark.label}</Text>
             <View style={styles.hourRule} />
           </View>
         ))}
         <View
           ref={columnsRef}
-          style={styles.columns}
+          style={[styles.columns, narrow && { left: NARROW_GUTTER_WIDTH }]}
           pointerEvents="box-none"
           onLayout={e => {
             lastColumnsWidth = e.nativeEvent.layout.width;
@@ -477,7 +492,7 @@ export const MultiDayTimeline = React.memo(forwardRef<TimelineFabHandle, Props>(
                   const baseTitleLines = isRail ? railLines : fitLines(roomyLines);
                   const blockFoot = at(entry.labelMinutes) + blockHeight;
                   const tailRoom = beingDragged ? 0 : shape.tailRoom;
-                  const titleWidth = blockWidth - 2 * BLOCK_PADDING_X;
+                  const titleWidth = blockWidth - 2 * paddingFor(narrow);
                   const measuredLines = tailRoom >= MIN_TAIL_HEIGHT ? linesOf(entry.title, titleWidth) : undefined;
                   const tail = measuredLines === undefined ? 0 : tailHeightFor({
                     lines: measuredLines, blockHeight, room: tailRoom, lineHeight: TITLE_LINE_HEIGHT, padding: TITLE_PADDING,
@@ -502,8 +517,10 @@ export const MultiDayTimeline = React.memo(forwardRef<TimelineFabHandle, Props>(
                   const titleBlock = (
                     <>
                       <Text
+                        ellipsizeMode={narrow ? 'clip' : 'tail'}
                         style={[
                           styles.blockTitle,
+                          narrow && styles.blockTitleNarrow,
                           isTask && entry.done && styles.blockTitleDone,
                           badgeLayout === 'corner' && { paddingRight: MERGED_BADGE_COMPACT_GUTTER },
                         ]}
@@ -527,6 +544,7 @@ export const MultiDayTimeline = React.memo(forwardRef<TimelineFabHandle, Props>(
                       key={entry.key}
                       style={[
                         styles.block,
+                        narrow && styles.blockNarrow,
                         // The title runs past the foot of the block into the tail under it.
                         tail > 0 && styles.blockTailed,
                         isTask ? [styles.blockTask, entry.done && styles.blockTaskDone, roomyLines > 1 && styles.blockTaskRoomy, showBox && styles.blockTaskBoxed] : styles.blockEvent,
@@ -540,11 +558,11 @@ export const MultiDayTimeline = React.memo(forwardRef<TimelineFabHandle, Props>(
                           ...(placement.split
                             ? columnWidth > 0
                               ? (() => {
-                                const box = laneBox(entry, columnWidth - gapLeft - COLUMN_GAP, RAIL_STEP);
+                                const box = laneBox(entry, columnWidth - gapLeft - columnGapFor(narrow), RAIL_STEP);
                                 return { left: box.left + gapLeft, width: box.width };
                               })()
                               : { left: `${100 * entry.laneLeft}%` as const, width: `${100 * entry.laneWidth}%` as const }
-                            : { left: inset + gapLeft + stackShift, right: COLUMN_GAP, zIndex: placement.order }),
+                            : { left: inset + gapLeft + stackShift, right: columnGapFor(narrow), zIndex: placement.order }),
                         },
                         // A task's outline already sets it apart from what it covers.
                         placement.overlays && !placement.split && !isTask && styles.blockOverlay,
@@ -570,7 +588,7 @@ export const MultiDayTimeline = React.memo(forwardRef<TimelineFabHandle, Props>(
                           pointerEvents="none"
                           accessibilityElementsHidden
                           importantForAccessibility="no"
-                          style={[styles.blockTitle, styles.titleMeasure]}
+                          style={[styles.blockTitle, narrow && styles.blockTitleNarrow, styles.titleMeasure, narrow && styles.titleMeasureNarrow]}
                           onTextLayout={e => noteLines(entry.title, titleWidth, e.nativeEvent.lines.length)}
                         >
                           {entry.title}
@@ -618,7 +636,7 @@ export const MultiDayTimeline = React.memo(forwardRef<TimelineFabHandle, Props>(
                         color={color ?? colors.textSecondary}
                         top={blockFoot}
                         left={inset + gapLeft}
-                        right={COLUMN_GAP}
+                        right={columnGapFor(narrow)}
                         height={tail}
                         onPress={onPressBlock}
                       />
@@ -736,8 +754,10 @@ export const MultiDayHeader = React.memo(function MultiDayHeader({
   const unfolded = allDaySlots > FOLDED_ALL_DAY_SLOTS && needed > FOLDED_ALL_DAY_SLOTS;
   const changeSlots = (slots: number) => { haptics.tap(); animateLayout(); onChangeAllDaySlots(slots); };
   // An empty slot keeps a row's height without drawing anything.
+  const gutterStyle = [styles.gutter, narrow && { width: NARROW_GUTTER_WIDTH }];
+  const edge = narrow && styles.edgeless;
   const ghostChip = (withIcon: boolean) => (
-    <View style={[styles.untimedChip, styles.spacer]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+    <View style={[styles.untimedChip, withIcon && narrow && styles.untimedPlain, styles.spacer]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       {withIcon && narrow ? (
         <View style={styles.untimedNarrow}>
           <Ionicons name="checkbox-outline" size={UNTIMED_ICON} color={colors.accentText} />
@@ -749,16 +769,49 @@ export const MultiDayHeader = React.memo(function MultiDayHeader({
     </View>
   );
 
+  // Seven across it sits right under the dates, with no chip behind it, as part
+  // of each day's heading; in 3 Day it is the last row above the hours.
+  const untimedRow = columns.some(column => column.untimed > 0) && (
+        <View style={[styles.offAxisRow, edge]}>
+          <View style={gutterStyle} />
+          {columns.map(column => {
+            return (
+              <View key={column.key} style={styles.offAxisCell}>
+                {column.untimed > 0 ? (
+                  <HoverTouchable
+                    style={[styles.untimedChip, narrow && styles.untimedPlain]}
+                    activeOpacity={interaction.activeOpacity}
+                    onPress={() => onPressUntimed(column.key)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} without a time on ${format(column.date, 'EEEE')}`}
+                  >
+                    {narrow ? (
+                      <View style={styles.untimedNarrow}>
+                        <Ionicons name="checkbox-outline" size={UNTIMED_ICON} color={colors.accentText} />
+                        <Text style={styles.untimedText} numberOfLines={1}>{column.untimed}</Text>
+                      </View>
+                    ) : (
+                      <Text style={styles.untimedText} numberOfLines={1}>
+                        {`${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} ›`}
+                      </Text>
+                    )}
+                  </HoverTouchable>
+                ) : ghostChip(true)}
+              </View>
+            );
+          })}
+        </View>
+  );
+
   // A rail's header takes a stronger tint (30%), so it reads as the head of its line.
   const tintFor = (color: string | undefined, alpha = '33'): string | null =>
     color && /^#[0-9a-fA-F]{6}$/.test(color) ? flattenOverlay(`${color}${alpha}`, colors.bg) : null;
 
-
   return (
     <View style={styles.header}>
       {/* The days' names, each a way into that day on its own. */}
-      <View style={styles.headerRow}>
-        <View style={styles.gutter} />
+      <View style={[styles.headerRow, edge]}>
+        <View style={gutterStyle} />
         {columns.map(column => (
           <TouchableOpacity
             key={column.key}
@@ -784,6 +837,7 @@ export const MultiDayHeader = React.memo(function MultiDayHeader({
       {/* What has no time: all-day events, one bar across the days it covers,
           then the count of untimed tasks under each day. */}
       <View style={styles.offAxis}>
+        {narrow && untimedRow}
         {Array.from({ length: barSlots }, (_, rowIndex) => {
           const row = allDayRows[rowIndex] ?? [];
           const segments: React.ReactNode[] = [];
@@ -797,13 +851,13 @@ export const MultiDayHeader = React.memo(function MultiDayHeader({
             segments.push(
               <View key={`${bar.event.id}:${bar.event.start}:${bar.startColumn}`} style={{ flex: bar.span }}>
                 <HoverTouchable
-                  style={[styles.allDayChip, { backgroundColor: tintFor(color) ?? flattenOverlay(colors.accentSubtle, colors.bg) }]}
+                  style={[styles.allDayChip, narrow && styles.allDayChipNarrow, { backgroundColor: tintFor(color) ?? flattenOverlay(colors.accentSubtle, colors.bg) }]}
                   activeOpacity={interaction.activeOpacity}
                   onPress={() => onPressAllDay(day.key, bar.event)}
                   accessibilityRole="button"
                   accessibilityLabel={`${bar.event.title || 'Event'}, all day${bar.span > 1 ? `, ${bar.span} days` : ''}`}
                 >
-                  <Text style={styles.allDayText} numberOfLines={1}>{bar.event.title || 'Event'}</Text>
+                  <Text style={styles.allDayText} numberOfLines={1} ellipsizeMode={narrow ? 'clip' : 'tail'}>{bar.event.title || 'Event'}</Text>
                 </HoverTouchable>
               </View>,
             );
@@ -817,9 +871,9 @@ export const MultiDayHeader = React.memo(function MultiDayHeader({
             );
           }
           return (
-            <View key={rowIndex} style={styles.offAxisRow}>
+            <View key={rowIndex} style={[styles.offAxisRow, edge]}>
               {/* The toggle sits in the gutter so the bars stay lined up with their days. */}
-              <View style={styles.gutter}>
+              <View style={gutterStyle}>
                 {rowIndex === 0 && (unfolded || hiddenCount > 0) && (
                   <HoverTouchable
                     style={styles.moreToggle}
@@ -840,8 +894,8 @@ export const MultiDayHeader = React.memo(function MultiDayHeader({
         {/* Each day says how many of its own are left out, so the day they're on
             shows at a glance. */}
         {hiddenCount > 0 && (
-          <View style={styles.offAxisRow}>
-            <View style={styles.gutter} />
+          <View style={[styles.offAxisRow, edge]}>
+            <View style={gutterStyle} />
             {columns.map((column, index) => (
               <View key={column.key} style={styles.offAxisCell}>
                 {hidden[index] > 0 ? (
@@ -861,37 +915,7 @@ export const MultiDayHeader = React.memo(function MultiDayHeader({
             ))}
           </View>
         )}
-        {columns.some(column => column.untimed > 0) && (
-        <View style={styles.offAxisRow}>
-          <View style={styles.gutter} />
-          {columns.map(column => {
-            return (
-              <View key={column.key} style={styles.offAxisCell}>
-                {column.untimed > 0 ? (
-                  <HoverTouchable
-                    style={styles.untimedChip}
-                    activeOpacity={interaction.activeOpacity}
-                    onPress={() => onPressUntimed(column.key)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} without a time on ${format(column.date, 'EEEE')}`}
-                  >
-                    {narrow ? (
-                      <View style={styles.untimedNarrow}>
-                        <Ionicons name="checkbox-outline" size={UNTIMED_ICON} color={colors.accentText} />
-                        <Text style={styles.untimedText} numberOfLines={1}>{column.untimed}</Text>
-                      </View>
-                    ) : (
-                      <Text style={styles.untimedText} numberOfLines={1}>
-                        {`${column.untimed} ${column.untimed === 1 ? 'task' : 'tasks'} ›`}
-                      </Text>
-                    )}
-                  </HoverTouchable>
-                ) : ghostChip(true)}
-              </View>
-            );
-          })}
-        </View>
-        )}
+        {!narrow && untimedRow}
       </View>
     </View>
   );
@@ -976,6 +1000,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: spacing.xsm,
     paddingVertical: 3,
   },
+  allDayChipNarrow: {
+    marginHorizontal: 1,
+    paddingHorizontal: 3,
+  },
   allDayText: {
     fontSize: font.xxs,
     fontWeight: fontWeight.semibold,
@@ -1013,6 +1041,10 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingVertical: 3,
     backgroundColor: colors.bgSecondary,
   },
+  untimedPlain: {
+    backgroundColor: 'transparent',
+    paddingVertical: 0,
+  },
   untimedText: {
     fontSize: font.xxs,
     fontWeight: fontWeight.semibold,
@@ -1028,6 +1060,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   axis: {
     marginHorizontal: EDGE_INSET,
     marginBottom: spacing.md,
+  },
+  // The week view runs edge to edge (`NARROW_GUTTER_WIDTH`).
+  edgeless: {
+    marginHorizontal: 0,
+    paddingHorizontal: 0,
   },
   hourRow: {
     position: 'absolute',
@@ -1046,6 +1083,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     textAlign: 'right',
     fontSize: font.xxs,
     color: colors.textTertiary,
+  },
+  hourLabelNarrow: {
+    width: NARROW_GUTTER_WIDTH - spacing.xs,
   },
   hourRule: {
     flex: 1,
@@ -1092,6 +1132,9 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     paddingHorizontal: BLOCK_PADDING_X,
     paddingVertical: 2,
     overflow: 'hidden',
+  },
+  blockNarrow: {
+    paddingHorizontal: NARROW_BLOCK_PADDING_X,
   },
   // A block that starts on top of another outlines itself all the way round,
   // in the control-border grey. The page colour used to do this on the top and
@@ -1172,6 +1215,13 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
     lineHeight: TITLE_LINE_HEIGHT,
     fontWeight: fontWeight.semibold,
     color: colors.text,
+  },
+  blockTitleNarrow: {
+    fontWeight: fontWeight.medium,
+  },
+  titleMeasureNarrow: {
+    left: NARROW_BLOCK_PADDING_X,
+    right: NARROW_BLOCK_PADDING_X,
   },
   blockLocation: {
     fontSize: font.xxs,
