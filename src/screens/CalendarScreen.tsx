@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useWithoutLockedTasks } from '../hooks/useWithoutLockedTasks';
 import { useWorkModeTasks } from '../hooks/useWorkModeTasks';
 import { useStableCallback } from '../hooks/useStableCallback';
-import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRoute } from '@react-navigation/native';
@@ -16,7 +16,7 @@ import { useTaskStore } from '../store/useTaskStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ScreenSettingsSheet } from '../components/ScreenSettingsSheet';
-import { useScreenSettings, withScreenSettings } from '../hooks/useScreenSettings';
+import { useScreenSettings } from '../hooks/useScreenSettings';
 import { TaskEditor, type TaskDraft } from '../components/TaskEditor';
 import { PeriodNav } from '../components/PeriodNav';
 import { CalendarSearchPanel } from '../components/CalendarSearchPanel';
@@ -91,7 +91,8 @@ import { DeliverablePromptQueue } from '../components/DeliverablePromptQueue';
 import { ReadOnlyEventBar } from '../components/ReadOnlyEventBar';
 import { Fab, useFabClearance } from '../components/Fab';
 import { PressableScale } from '../components/PressableScale';
-import { HeaderTabs, type HeaderTab } from '../components/HeaderTabs';
+import { CalendarViewMenu, type CalendarViewMode } from '../components/CalendarViewMenu';
+import { ActionMenu, type ActionMenuAction } from '../components/ActionMenu';
 import { useWidePrefs } from '../hooks/useWidePrefs';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 
@@ -106,14 +107,6 @@ const WIDEST_TITLES = {
 const COLUMNS_SCROLL = 'columns';
 const SCHEDULE_SCROLL = 'schedule';
 
-type CalendarViewMode = 'day' | 'threeDay' | 'week' | 'month' | 'schedule';
-const VIEW_TABS: HeaderTab<CalendarViewMode>[] = [
-  { key: 'day', label: 'Day' },
-  { key: 'threeDay', label: '3 Day' },
-  { key: 'week', label: 'Week' },
-  { key: 'month', label: 'Month' },
-  { key: 'schedule', label: 'Schedule' },
-];
 /** How many days the 3 Day view draws side by side, from the selected one. */
 const MULTI_DAY_COLUMNS = 3;
 
@@ -272,6 +265,9 @@ export function CalendarScreen() {
     setSelectedKey(focusDay);
   }, [focusDay, focusStamp, handledFocus]);
   const [syncingCalendar, setSyncingCalendar] = useState(false);
+  // The header's "…", which holds what there's no room for beside the date.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [moreAnchor, setMoreAnchor] = useState<CardAnchor | null>(null);
   // Week, month or one day on a clock (opens on week). Session-only: which way you are reading
   // this month is not a preference about the app.
   const [viewMode, setViewMode] = useState<CalendarViewMode>('week');
@@ -1239,6 +1235,28 @@ export function CalendarScreen() {
     );
   };
 
+  const syncCalendar = async () => {
+    // Re-reads the system calendar now, for an event just changed in another app.
+    setSyncingCalendar(true);
+    try {
+      const cal = useCalendarStore.getState();
+      await Promise.all([cal.refresh(), cal.refreshAhead()]);
+      readGrid();
+    } finally {
+      setSyncingCalendar(false);
+    }
+  };
+  const moreActions: ActionMenuAction[] = [
+    // Both absent when nothing is being read (or in a demo).
+    ...(reading ? [
+      ...(syncingCalendar ? [] : [{ key: 'sync', label: 'Sync calendar events', icon: 'sync-outline' as const, onPress: () => { void syncCalendar(); } }]),
+      { key: 'search', label: 'Search events', icon: 'search-outline' as const, onPress: () => setSearchOpen(true) },
+    ] : []),
+    ...(screenSettings.hasSettings ? [{
+      key: 'settings', label: 'Calendar settings', icon: 'settings-outline' as const, onPress: () => screenSettings.open(moreAnchor),
+    }] : []),
+  ];
+
   // ==== render. Everything below is JSX ====
   return (
     <View style={[styles.container, onCardPage && styles.cardPage, { paddingTop: insets.top }]}>
@@ -1283,43 +1301,30 @@ export function CalendarScreen() {
             nextAccessibilityLabel="Next day"
           />
         )}
-        actions={withScreenSettings([
-          // Re-reads the system calendar now, for an event just changed in
-          // another app. Absent when nothing is being read (or in a demo).
-          ...(reading ? [{
-            icon: 'sync' as const,
-            onPress: async () => {
-              haptics.tap();
-              setSyncingCalendar(true);
-              try {
-                const cal = useCalendarStore.getState();
-                await Promise.all([cal.refresh(), cal.refreshAhead()]);
-                readGrid();
-              } finally {
-                setSyncingCalendar(false);
-              }
-            },
-            loading: syncingCalendar,
-            disabled: syncingCalendar,
-            accessibilityLabel: 'Sync calendar events',
-          }] : []),
-          // Absent when nothing is being read, as the sync button is.
-          ...(reading ? [{
-            icon: 'search' as const,
-            onPress: () => { haptics.tap(); setSearchOpen(true); },
-            accessibilityLabel: 'Search events',
-          }] : []),
+        // The view is a menu here rather than a row of tabs under the header, so
+        // the hour grid gets that row (the owner's choice, 31 December 2026).
+        beforeActions={<CalendarViewMenu view={viewMode} onSelect={switchViewMode} />}
+        actions={[
           {
             icon: 'toToday',
             onPress: goToToday,
             accessibilityLabel: 'Go to today',
           },
-        ], screenSettings.action)}
+          ...(moreActions.length > 0 ? [{
+            icon: 'more' as const,
+            onPress: (e: GestureResponderEvent) => {
+              haptics.tap();
+              setMoreAnchor({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
+              setMoreOpen(true);
+            },
+            loading: syncingCalendar,
+            accessibilityLabel: 'More calendar actions',
+          }] : []),
+        ]}
       />
+      <ActionMenu visible={moreOpen} title="Calendar" actions={moreActions} anchor={moreAnchor} onClose={() => setMoreOpen(false)} />
       <ScreenSettingsSheet {...screenSettings.sheet} />
       {searchOpen && <CalendarSearchPanel onClose={() => setSearchOpen(false)} onSelect={openSearchResult} />}
-
-      <HeaderTabs tabs={VIEW_TABS} active={viewMode} onSelect={switchViewMode} />
 
       {/* In each view one frame around everything that slides, so a swipe
           anywhere on it turns the page. */}
@@ -1505,7 +1510,7 @@ function makeStyles(colors: Colors) {
       flex: 1,
       backgroundColor: colors.bg,
     },
-    // Clear of the tabs above them.
+    // Clear of the header above.
     calendar: {
       paddingTop: spacing.sm,
     },
@@ -1515,7 +1520,7 @@ function makeStyles(colors: Colors) {
     // PeriodNav's inline label, for Schedule's range, which doesn't page.
     headerTitle: {
       color: colors.text,
-      fontSize: font.xl,
+      fontSize: font.lg,
       fontWeight: fontWeight.bold,
     },
     gridToggleRow: {

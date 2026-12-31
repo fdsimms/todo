@@ -30,7 +30,7 @@ interface Props {
   moreAccessibilityLabel?: string;
   /**
    * Drawn as a screen's title rather than a row under it: the arrows hug the
-   * label, which takes the title's weight, and there is no row padding. For
+   * label, which takes a title's weight, and there is no row padding. For
    * `ScreenHeader`'s `titleSlot` (the Calendar, which gives the hour grid the
    * room a separate row took). `sublabel` and `onMore` don't apply.
    */
@@ -162,9 +162,10 @@ const makeStyles = (colors: Colors) =>
       height: 0,
       opacity: 0,
     },
+    // A step under a screen title's size: the view menu shares the row.
     labelInline: {
       color: colors.text,
-      fontSize: font.xl,
+      fontSize: font.lg,
       fontWeight: fontWeight.bold,
     },
   });

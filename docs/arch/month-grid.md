@@ -134,7 +134,9 @@ completions, which made it read as one more task list. What it does now:
   22pt would leave a covered block 28pt of title. A run that `cascadeEntries` marks `split` (an entry with no
   uncovered 20 minutes, or deeper than three) falls back to side-by-side lanes, so every event
   stays on screen and tappable, with no hidden "+N" count. Blocks carry no times or location (the grid is the time), the weekday
-  sits over the date, and the captions above the axis are bare counts.
+  sits over the date, and the task counts sit under the dates as bare numbers, above the all-day bars.
+  Every point of width goes to titles (the owner's choice, 31 December 2026): a 24pt gutter with hours as "1p",
+  no edge inset, a point between blocks, and titles in medium cut at the edge with no "…".
 - **A short event's title runs on into an outlined tail, in Day, 3 Day and Week** (`EventTail`,
   `tailLimitMinutes` and `tailHeightFor` in `eventTail.ts`). A block under about 36pt shows one line of
   title, so most of a half-hour event's title was an ellipsis. When the title wraps to more lines (read off
@@ -159,7 +161,9 @@ completions, which made it read as one more task list. What it does now:
   foot and the line starting right under it, so the two read as one stroke. A rail's header has no
   grip. It is a line tall at the least and grows to the lines its title needs, as far as the next entry that starts in the column (`railHeaderRoomMinutes`), so it never lands on another event. The line starts a one-line header's height down and a taller header is drawn over it, so nothing waits for the header to be measured. In 3 Day and Week the header never takes the stacking step right (`stackShift`) that an overlapped block does, because its line stays at the column's edge and the two would come apart.
 - **The header is the period**: the title slot holds the range with its arrows (`PeriodNav`'s
-  `inline`), the five views are tabs (`HeaderTabs`) under it, and adding is the add button
+  `inline`, a step under title size so the rest fits), the five views are one menu beside it (`CalendarViewMenu`,
+  the owner's choice, 31 December 2026, over tabs under the header), Go to today is the one other icon (Sync, Search
+  and Calendar settings are behind the "…"), and adding is the add button
   (a new event on the selected day, with no menu; a task in demo mode, which can't write events), all so the hour grid starts as high as it can.
 - **The add button can be dragged onto the Day, 3 Day and Week grids** (`useCalendarFabDrag`,
   `useTimelineFabAim`, `aimAtGrid` in `calendarFabAim.ts`): the way to add on a slot an event covers, where a tap opens
@@ -193,7 +197,7 @@ completions, which made it read as one more task list. What it does now:
   In 3 Day the tap leaves the selected day alone (`eventDayKey`), since the first column is the selected day
   and the columns would move under the card.
 
-- **Search is a panel over the screen** (`CalendarSearchPanel`, rules in `calendarSearch.ts`): a magnifier in the header, absent when nothing is being read. It reads events itself with `fetchEvents`, a year each way (`CALENDAR_SEARCH_DAYS`), when it opens and drops them when it closes, so the store's windows stay as they are. It matches every typed word against title and location (notes are never kept), skips hidden events, and groups by start day under Upcoming, Past or All. A result moves the month to its day and opens the peek card.
+- **Search is a panel over the screen** (`CalendarSearchPanel`, rules in `calendarSearch.ts`): Search events in the header's "…", absent when nothing is being read. It reads events itself with `fetchEvents`, a year each way (`CALENDAR_SEARCH_DAYS`), when it opens and drops them when it closes, so the store's windows stay as they are. It matches every typed word against title and location (notes are never kept), skips hidden events, and groups by start day under Upcoming, Past or All. A result moves the month to its day and opens the peek card.
 
 ## Projected occurrences
 
