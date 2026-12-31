@@ -10,7 +10,7 @@ export interface MeasuredTitle {
 
 /**
  * Finds out how titles wrap before the page they are on is drawn, so a page
- * slides in with its striped tails (`EventTail`) already in place. It lays the
+ * slides in with its title tails (`EventTail`) already in place. It lays the
  * titles out where nothing shows and files the counts where the timelines look
  * (`useTitleLines`); a title already counted isn't drawn again.
  */

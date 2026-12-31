@@ -1,10 +1,9 @@
 import React from 'react';
 import { Pressable, StyleSheet, type DimensionValue } from 'react-native';
-import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
 import { radius } from '../theme';
 
 interface Props {
-  /** The event's color: the stripes are this at low strength, so the strip reads as belonging to the event. */
+  /** The event's color, which the outline is drawn in. */
   color: string;
   /** Where it sits in the column: `top` is the foot of the block it hangs from. */
   top: number;
@@ -13,25 +12,20 @@ interface Props {
   right?: DimensionValue;
   width?: DimensionValue;
   height: number;
-  /** Same as the block's own tap, since the strip sits where a tap would otherwise add something. */
+  /** Same as the block's own tap, since the tail sits where a tap would otherwise add something. */
   onPress: () => void;
 }
 
-const HATCH_ID = 'eventTailHatch';
-/** One tile of the stripes, in points. The tile is turned 45 degrees to make them diagonal. */
-const TILE = 6;
-const STRIPE = 2;
-
 /**
- * The striped strip under a short event's block that holds the rest of its
- * title (`src/utils/eventTail.ts`). It is the block's color at low strength,
- * square where it meets the block and rounded at its foot, and it is not part
- * of the event: it takes no time, can't be stretched, and a neighbor's
- * start always stops it.
+ * The outline under a short event's block that holds the rest of its title
+ * (`src/utils/eventTail.ts`). It is unfilled, with a right and a bottom edge
+ * only: the block above closes the top, and the left is left open. It is not
+ * part of the event: it takes no time, can't be stretched, and a neighbor's
+ * start always stops it. The block above squares its bottom right corner so
+ * the right edge runs straight down from it.
  *
- * The stripe sits at the far end of its tile, so none starts in the corner
- * where the strip meets the block: a stripe there read as a rounded corner and
- * made the block look taller than the event is.
+ * The owner's choice (31 December 2026): this stronger outline, over diagonal
+ * stripes and over a fainter outline.
  */
 export function EventTail({ color, top, left, right, width, height, onPress }: Props) {
   return (
@@ -39,25 +33,17 @@ export function EventTail({ color, top, left, right, width, height, onPress }: P
       onPress={onPress}
       accessibilityElementsHidden
       importantForAccessibility="no"
-      style={[styles.tail, { top, left, right, width, height }]}
-    >
-      <Svg width="100%" height="100%">
-        <Defs>
-          <Pattern id={HATCH_ID} patternUnits="userSpaceOnUse" width={TILE} height={TILE} patternTransform="rotate(45)">
-            <Line x1={TILE - STRIPE / 2} y1={0} x2={TILE - STRIPE / 2} y2={TILE} stroke={color} strokeOpacity={0.3} strokeWidth={STRIPE} />
-          </Pattern>
-        </Defs>
-        <Rect x={0} y={0} width="100%" height="100%" fill={`url(#${HATCH_ID})`} />
-      </Svg>
-    </Pressable>
+      style={[styles.tail, { borderColor: color, top, left, right, width, height }]}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   tail: {
     position: 'absolute',
-    borderBottomLeftRadius: radius.event,
+    borderRightWidth: 1.5,
+    borderBottomWidth: 1.5,
     borderBottomRightRadius: radius.event,
-    overflow: 'hidden',
+    opacity: 0.8,
   },
 });
