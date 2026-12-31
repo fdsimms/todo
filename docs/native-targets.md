@@ -202,7 +202,9 @@ the two runs compare exactly, which is how to prove a refactor left a target unc
   An intent that logs something still writes its App Group queue first and then asks the app to drain
   it (`siriCapture`), so no answer never means nothing saved. What it says and when is
   `docs/arch/siri.md`. Written without a compiler. The watch's wake-up works the same way, which is
-  the evidence that a background launch loads JS in time; an intent's own launch is unverified.
+  the evidence that a background launch loads JS in time; an intent's own launch is unverified. JS starts
+  about a second into one, through a patch to Expo ("Starting the app under the iOS 27 SDK" in
+  `.claude/rules/native.md`), well inside the 12 seconds `SiriRequests` waits.
 - **`@AppIntent(.tool)` is what new Siri (iOS 27.3) hears, and one tool anywhere silences every App
   Shortcut phrase.** Apple's "Bringing custom actions and content to Siri": "Adding any tool intent to
   your app makes your App Shortcuts unavailable to Siri." They still run from Spotlight and the Action

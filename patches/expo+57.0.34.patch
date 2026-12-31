@@ -1,0 +1,103 @@
+diff --git a/node_modules/expo/ios/AppDelegates/ExpoAppDelegate.swift b/node_modules/expo/ios/AppDelegates/ExpoAppDelegate.swift
+index 09766c7..05f18eb 100644
+--- a/node_modules/expo/ios/AppDelegates/ExpoAppDelegate.swift
++++ b/node_modules/expo/ios/AppDelegates/ExpoAppDelegate.swift
+@@ -39,7 +39,34 @@ open class ExpoAppDelegate: UIResponder, UIApplicationDelegate {
+     _ application: UIApplication,
+     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+   ) -> Bool {
+-    return ExpoAppDelegateSubscriberManager.application(application, didFinishLaunchingWithOptions: launchOptions)
++    let result = ExpoAppDelegateSubscriberManager.application(application, didFinishLaunchingWithOptions: launchOptions)
++    // PATCHED (expo/expo#52878, the fix proposed in expo/expo#56088): iOS can launch the app in the
++    // background without connecting a scene, for a background task, a silent push or Siri. A scene of a
++    // regular launch connects well within this delay, which starts once the subscribers are done: started
++    // any sooner, a slow launch could beat its own scene and lose the link that opened the app.
++    DispatchQueue.main.async {
++      DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
++        self.startReactNativeWithoutScene(launchOptions: launchOptions)
++      }
++    }
++    return result
++  }
++
++  /// PATCHED: starts React Native in a window that isn't attached to a scene, unless it's already
++  /// running. `ExpoAppSceneDelegate` moves that window to the first scene that connects.
++  private func startReactNativeWithoutScene(launchOptions: [UIApplication.LaunchOptionsKey: Any]?) {
++    guard let provider = self as? ExpoReactNativeFactoryProvider,
++      let factory = provider.reactNativeFactory,
++      provider.window == nil else {
++      return
++    }
++    let window = UIWindow(frame: UIScreen.main.bounds)
++    provider.window = window
++    factory.startReactNative(
++      withModuleName: provider.reactNativeFactoryModuleName,
++      in: window,
++      launchOptions: launchOptions
++    )
+   }
+ 
+ #elseif os(macOS)
+diff --git a/node_modules/expo/ios/AppDelegates/ExpoAppSceneDelegate.swift b/node_modules/expo/ios/AppDelegates/ExpoAppSceneDelegate.swift
+index fd780db..13b7a2a 100644
+--- a/node_modules/expo/ios/AppDelegates/ExpoAppSceneDelegate.swift
++++ b/node_modules/expo/ios/AppDelegates/ExpoAppSceneDelegate.swift
+@@ -42,6 +42,38 @@ open class ExpoAppSceneDelegate: UIResponder, UIWindowSceneDelegate {
+       )
+     }
+ 
++    // PATCHED (expo/expo#52878, the fix proposed in expo/expo#56088): React Native is already running
++    // when the app was launched without a scene, or when the system disconnected the previous one. Keep
++    // its window: starting it again would mount the whole app a second time beside the first.
++    if let window = provider.window, window.windowScene == nil {
++      self.window = window
++      window.windowScene = windowScene
++      window.frame = windowScene.coordinateSpace.bounds
++      window.makeKeyAndVisible()
++
++      // The launch options were already read, so these arrive as they do in a running app.
++      connectionOptions.urlContexts.forEach {
++        forwarder.open(url: $0.url, options: Self.openURLOptions(from: $0.options))
++      }
++      connectionOptions.userActivities.forEach { forwarder.continue($0) }
++#if os(iOS)
++      if let shortcutItem = connectionOptions.shortcutItem {
++        forwarder.perform(shortcutItem) { _ in }
++      }
++#endif
++      return
++    }
++
++#if os(iOS)
++    // PATCHED: moved up from below `startReactNative`. A quick action that cold-starts the app arrives
++    // here instead of in `windowScene(_:performActionFor:completionHandler:)`, which UIKit only calls
++    // while running. Sent before React Native starts, so expo-quick-actions (patched too) has kept it by
++    // the time JS reads `initial`.
++    if let shortcutItem = connectionOptions.shortcutItem {
++      forwarder.perform(shortcutItem) { _ in }
++    }
++#endif
++
+     let window = UIWindow(windowScene: windowScene)
+     self.window = window
+ 
+@@ -70,17 +102,11 @@ open class ExpoAppSceneDelegate: UIResponder, UIWindowSceneDelegate {
+       forwarder.open(url: $0.url, options: Self.openURLOptions(from: $0.options))
+     }
+     connectionOptions.userActivities.forEach { forwarder.continue($0) }
+-
+-#if os(iOS)
+-    // A quick action that cold-starts the app arrives here instead of in
+-    // `windowScene(_:performActionFor:completionHandler:)`, which UIKit only calls while running.
+-    if let shortcutItem = connectionOptions.shortcutItem {
+-      forwarder.perform(shortcutItem) { _ in }
+-    }
+-#endif
+   }
+ 
+   open func sceneDidDisconnect(_ scene: UIScene) {
++    // PATCHED: free the window for the next scene. The app delegate keeps it.
++    window?.windowScene = nil
+     window = nil
+   }
+ 
