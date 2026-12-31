@@ -631,6 +631,7 @@ import {
 } from '../utils/undoHistory';
 import { isOpenEnded, listItemFinder } from '../utils/listMode';
 import { completionCoinsFor, missCoinsFor } from '../utils/completionCoins';
+import { keptChargeCoins, keptChargeId } from '../utils/keptCharge';
 import { completedByTask, finishesProject, payProjectBonus, takeBackProjectBonus } from '../utils/projectBonus';
 import { describeReschedule } from '../utils/rescheduleLabel';
 import { timedPart } from '../utils/perfLog';
@@ -2467,6 +2468,10 @@ interface TaskStore extends UndoHistoryActions {
    * now has nothing to act on.
    */
   markMissed: (id: string, options?: { wholeChain?: boolean }) => void;
+  /** What `keepAndCharge` would cost, or null when it isn't offered for this task on that day. */
+  keepChargeFor: (id: string, moment?: Date) => number | null;
+  /** Takes coins for not doing a task and leaves it open. Returns the ledger entry's id, for undoing. */
+  keepAndCharge: (id: string, moment?: Date) => string | null;
   /**
    * Report a slip against a negative habit — the tap that says "I smoked".
    *
@@ -4998,6 +5003,27 @@ export const useTaskStore = create<TaskStore>((set, get, api) => withBatchedActi
       return;
     }
     get().completeTask(id, { missed: true, missChain: options?.wholeChain });
+  },
+
+  keepChargeFor(id, moment = new Date()) {
+    const task = taskById(get().tasks, id);
+    const { rewardsEnabled, dayResetTime } = useSettingsStore.getState();
+    if (!task || !rewardsEnabled) return null;
+    return keptChargeCoins(task, useRewardStore.getState().entries, prevId => taskById(get().tasks, prevId), moment, dayResetTime, isListItemNow(task));
+  },
+
+  keepAndCharge(id, moment = new Date()) {
+    const amount = get().keepChargeFor(id, moment);
+    const task = taskById(get().tasks, id);
+    if (amount === null || !task) return null;
+    const entryId = keptChargeId(id, moment, useSettingsStore.getState().dayResetTime);
+    useRewardStore.getState().recordKept(entryId, id, amount, displayTitleFor(task), moment.toISOString(), new Date().toISOString());
+    get().setLastAction({
+      label: 'Kept on your list',
+      undo: () => useRewardStore.getState().takeBackKept(entryId),
+      redo: () => { get().keepAndCharge(id, moment); },
+    });
+    return entryId;
   },
 
   completeTask(id, options) {

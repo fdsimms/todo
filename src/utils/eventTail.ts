@@ -1,9 +1,9 @@
 import type { TimelineEntry } from './dayTimeline';
 
 /**
- * The "tail" of a short event in the 3 Day and Week grids: a striped strip
+ * The "tail" of a short event in the Day, 3 Day and Week grids: an outline
  * under its block that holds the rest of a title the block is too short for.
- * The strip is not part of the event. It never takes time from anything, so
+ * The tail is not part of the event. It never takes time from anything, so
  * these two functions decide only where it may go and how tall it is.
  */
 
@@ -44,9 +44,10 @@ export function tailLimitMinutes(entries: readonly TailEntry[], index: number, d
 }
 
 /**
- * How far below its block a tail reaches, in points: what `lines` of title need
- * beyond the block, held to the `room` before the next thing. 0 when the block
- * already holds the title or the tail would be under `MIN_TAIL_HEIGHT`.
+ * How far below its block a tail reaches, in points: just past the last whole
+ * line of title that fits in the `room` before the next thing. 0 when the block
+ * already holds every line that can be shown, so there is never an outline with
+ * no title in it, or when the tail would be under `MIN_TAIL_HEIGHT`.
  */
 export function tailHeightFor(opts: {
   lines: number;
@@ -55,8 +56,8 @@ export function tailHeightFor(opts: {
   lineHeight: number;
   padding: number;
 }): number {
-  const lines = Math.min(opts.lines, MAX_TAIL_TITLE_LINES);
-  const needed = lines * opts.lineHeight + opts.padding - opts.blockHeight;
-  const tail = Math.min(needed, opts.room);
+  const fitting = Math.floor((opts.blockHeight + opts.room - opts.padding) / opts.lineHeight);
+  const lines = Math.min(opts.lines, MAX_TAIL_TITLE_LINES, fitting);
+  const tail = lines * opts.lineHeight + opts.padding - opts.blockHeight;
   return tail >= MIN_TAIL_HEIGHT ? tail : 0;
 }

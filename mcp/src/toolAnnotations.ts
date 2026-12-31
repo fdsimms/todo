@@ -243,6 +243,8 @@ export const WRITE_TOOLS: Record<string, { title: string; destructive: boolean; 
   set_unlock_play: { title: 'Start or stop play time', destructive: true, idempotent: false },
   set_bounty: { title: 'Post or withdraw a bounty', destructive: true, idempotent: true },
   mark_missed: { title: 'Mark a task missed', destructive: true, idempotent: false },
+  keep_undone_task: { title: 'Take coins and keep a task', destructive: true, idempotent: false },
+  undo_keep_undone_task: { title: 'Return coins for a kept task', destructive: true, idempotent: false },
   log_slip: { title: 'Log a slip', destructive: true, idempotent: false },
   undo_slip: { title: 'Undo a slip', destructive: true, idempotent: true },
   create_template: { title: 'Create a template', destructive: false, idempotent: false },

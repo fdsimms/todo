@@ -1976,6 +1976,21 @@ describe('the replica', () => {
       expect(() => replica.logSlip(guarded.id)).toThrow(/penalty/);
     });
 
+    it('takes coins once a day for an undone task, keeps it open and returns them', () => {
+      earn(90);
+      const before = balance();
+      const task = replica.createTask({ title: 'Wash the car' });
+      const kept = replica.keepUndone(task.id);
+      expect(kept.coins).toBeGreaterThan(0);
+      expect(kept.task.completed).toBe(false);
+      expect(balance()).toBe(before - kept.coins);
+      expect(() => replica.keepUndone(task.id)).toThrow(/already charged/);
+
+      expect(replica.undoKeepUndone(task.id).coins).toBe(kept.coins);
+      expect(balance()).toBe(before);
+      expect(() => replica.undoKeepUndone(task.id)).toThrow(/nothing to undo/);
+    });
+
     it('takes back a clean day already collected when a slip spoils it, and pays it again on undo', () => {
       const { useRewardStore } = require('../../../src/store/useRewardStore'); // eslint-disable-line @typescript-eslint/no-require-imports
       const { closeDayPatch } = require('../../../src/utils/negativeHabits'); // eslint-disable-line @typescript-eslint/no-require-imports

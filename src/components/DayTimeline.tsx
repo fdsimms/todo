@@ -157,7 +157,7 @@ function blockShape(entries: readonly TimelineEntry[], entryIndex: number, dayMi
   const railRoom = isRail ? (railHeaderRoomMinutes(entries, entry) / 60) * HOUR_HEIGHT - BLOCK_GAP : 0;
   const railLines = Math.max(1, Math.floor((railRoom - 2 * BLOCK_PADDING_Y) / lineHeight.xs));
   const shortBlock = isRail ? railLines <= 1 : rawHeight <= MIN_BLOCK_HEIGHT * 1.6;
-  // A short event with free time under it lets a long title run on into a striped
+  // A short event with free time under it lets a long title run on into an outlined
   // tail below the block. Only when nothing else shares its lane's stretch of the day.
   const tailLimit = entry.kind !== 'task' && !isRail && !entry.instant && shortBlock && entry.calendarCount === 1
     && Number.isFinite(blockWidth)
@@ -552,7 +552,7 @@ export const DayTimeline = React.memo(forwardRef<TimelineFabHandle, Props>(funct
               styles.entry,
               styles.block,
               // The title runs past the foot of the block into the tail under it.
-              tail > 0 && styles.blockSpill,
+              tail > 0 && styles.blockTailed,
               isTask ? [styles.blockTask, entry.done && styles.blockTaskDone, showBox && styles.blockTaskBoxed] : styles.blockEvent,
               tint !== null && { backgroundColor: tint },
               isRail && [styles.railHeader, !isTask && { borderLeftColor: blockTint(railBase, colors, RAIL_ALPHA) ?? railBase }],
@@ -885,9 +885,11 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   blockEvent: {
     backgroundColor: colors.bgTertiary,
   },
-  // A block whose title runs on into its tail: nothing clips the lines below its foot.
-  blockSpill: {
+  // A block whose title runs on into its tail: nothing clips the lines below its foot,
+  // and the corner the tail's right edge starts from is square.
+  blockTailed: {
     overflow: 'visible',
+    borderBottomRightRadius: 0,
   },
   // The off-screen copy of a title that is measured for its line count, laid out at the block's text width.
   titleMeasure: {

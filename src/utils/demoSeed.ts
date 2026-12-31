@@ -1,4 +1,5 @@
 import { addDays } from 'date-fns/addDays';
+import { keptChargeId } from './keptCharge';
 import { addMonths } from 'date-fns/addMonths';
 import { subDays } from 'date-fns/subDays';
 import { subYears } from 'date-fns/subYears';
@@ -4353,6 +4354,12 @@ function seedRewards(today: Date): void {
     rewards.recordEarn(`demo-coin-${i}`, amount, title, setHours(subDays(today, back), 9 + i % 8).toISOString());
   });
   rewards.recordMiss('demo-coin-miss', 3, 'Stretch', setHours(subDays(today, 3), 21).toISOString());
+  // A day paid to keep an undone task on the list ("Didn’t do it, keep it").
+  const kept = useTaskStore.getState().tasks.find(t => t.title === 'Clear the gutters' && !t.completed);
+  if (kept) {
+    const at = setHours(subDays(today, 1), 8);
+    rewards.recordKept(keptChargeId(kept.id, at, useSettingsStore.getState().dayResetTime), kept.id, 3, kept.title, at.toISOString(), at.toISOString());
+  }
   // The hallway project was completed before rewards were on, so its tasks paid
   // nothing then. Pay them now through the store, then the bonus for finishing
   // the project, so the history shows a "Project complete" row.

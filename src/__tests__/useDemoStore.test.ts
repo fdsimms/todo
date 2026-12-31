@@ -9,6 +9,7 @@
  * are genuinely separate stores and a leak between them would show up as a
  * real test failure rather than being papered over by a shared handle.
  */
+import { hasKeptCharge } from '../utils/keptCharge';
 import { addMonths } from 'date-fns/addMonths';
 import { isWandermentLink } from '../utils/wandermentSync';
 import { auditCatalog } from '../utils/catalogAudit';
@@ -2464,6 +2465,9 @@ describe('demo seed — people', () => {
     const { entries, rewards } = useRewardStore.getState();
     expect(new Set(entries.map(e => e.kind))).toEqual(new Set(['earn', 'loss', 'spend']));
     const balance = useRewardStore.getState().balance();
+    const gutters = useTaskStore.getState().tasks.find(t => t.title === 'Clear the gutters' && !t.completed)!;
+    const keptAt = subDays(new Date(), 1);
+    expect(hasKeptCharge(entries, gutters.id, keptAt, useSettingsStore.getState().dayResetTime)).toBe(true);
     // One reward affordable now, the rest still being saved for.
     expect(rewards.filter(r => canClaimReward(balance, r.cost))).toHaveLength(1);
     expect(rewards.length).toBeGreaterThan(1);

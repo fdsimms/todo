@@ -139,6 +139,8 @@ export const spawnSeed = {
   coinEarn: (completedTaskId: string) => `coin-earn:${completedTaskId}`,
   /** The coins marking one occurrence missed cost. Same reasoning as `coinEarn`. */
   coinMiss: (missedTaskId: string) => `coin-miss:${missedTaskId}`,
+  /** The coins one day of keeping an undone task open cost (`keptCharge.ts`). */
+  coinKept: (taskId: string, dayKey: string) => `coin-kept:${taskId}:${dayKey}`,
   /**
    * The coins one tap on a target earned (`Task.coinsPerTap`), keyed by the
    * occurrence and which tap it was, so a redo after an undo rewrites the same
