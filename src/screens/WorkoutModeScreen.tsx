@@ -30,6 +30,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { WorkoutModeHeader } from '../components/WorkoutModeHeader';
 import { WorkoutRestBar } from '../components/WorkoutRestBar';
 import { WorkoutSuggestion } from '../components/WorkoutSuggestion';
+import { WorkoutNote } from '../components/WorkoutNote';
 import { ActionMenu } from '../components/ActionMenu';
 import { CardSheet, type CardAnchor } from '../components/CardSheet';
 import { WorkoutTimesSheet } from '../components/WorkoutTimesSheet';
@@ -1493,6 +1494,7 @@ export function WorkoutModeScreen() {
                     <WorkoutSuggestion
                       proposal={proposal}
                       unit={unit}
+                      weightLabel={columnLabel('weight', kind, unit, weightHeadingSuffix(viewedInfo, dumbbellEntry))}
                       scale={scale}
                       sets={viewed.sets}
                       // Offered until a working set is logged or the plan
@@ -1508,34 +1510,29 @@ export function WorkoutModeScreen() {
                   {notesAt === 'notes' ? noteFields : (
                     <>
                       {!!viewedInfo?.notes && (
-                        <TouchableOpacity
-                          style={styles.noteLine}
+                        <WorkoutNote
+                          label="Notes"
+                          text={viewedInfo.notes}
                           onPress={() => openNote(viewed, 'always', 'notes')}
-                          activeOpacity={interaction.activeOpacity}
-                          accessibilityRole="button"
                           accessibilityLabel={`Edit the exercise notes: ${viewedInfo.notes}`}
-                        >
-                          <Text style={styles.noteText}><Text style={styles.noteLead}>Notes: </Text>{viewedInfo.notes}</Text>
-                        </TouchableOpacity>
+                        />
                       )}
                       {!!todayNote && (
-                        <TouchableOpacity
-                          style={styles.noteLine}
+                        <WorkoutNote
+                          label="Today"
+                          text={todayNote}
                           onPress={() => openNote(viewed, 'today', 'notes')}
-                          activeOpacity={interaction.activeOpacity}
-                          accessibilityRole="button"
                           accessibilityLabel={`Edit today’s note: ${todayNote}`}
-                        >
-                          <Text style={styles.noteText}><Text style={styles.noteLead}>Today: </Text>{todayNote}</Text>
-                        </TouchableOpacity>
+                        />
                       )}
                     </>
                   )}
                   {lastNotes && lastNotes.notes.map((n, i) => (
-                    <Text key={i} style={[styles.noteText, styles.noteLine]}>
-                      <Text style={styles.noteLead}>{`Last time on ${format(new Date(lastNotes.at), 'MMM d')}: `}</Text>
-                      {lastNotes.notes.length > 1 ? `${n.where}: ${n.text}` : n.text}
-                    </Text>
+                    <WorkoutNote
+                      key={i}
+                      label={`Note from ${format(new Date(lastNotes.at), 'MMM d')}`}
+                      text={lastNotes.notes.length > 1 ? `${n.where}: ${n.text}` : n.text}
+                    />
                   ))}
                   </>)}
                 </View>
@@ -2255,10 +2252,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   exName: { ...sectionHead(colors), flexShrink: 1 },
   exMuscles: { ...rowMeta(colors), marginTop: spacing.xxs },
   exMenuButton: { width: 32, height: interaction.minTouchTarget, alignItems: 'flex-end', justifyContent: 'center' },
-  // Notes read as lines under the suggestion, each tapped to edit it.
-  noteLine: { marginTop: spacing.xsm },
-  noteText: { ...rowMeta(colors) },
-  noteLead: { color: colors.text, fontWeight: fontWeight.semibold },
   noteLabel: { ...fieldLabelText(colors) },
   lastGymLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xsm },
   lastGymText: { ...rowMeta(colors), flex: 1 },
