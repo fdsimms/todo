@@ -36,7 +36,8 @@ interface TodoWidgetBridgeNativeModule {
   // The medications LogMedicationIntent's entity query matches a spoken name
   // against — see src/utils/medicationIndex.ts.
   writeMedicationIndex(jsonString: string): Promise<boolean>;
-  // Doses queued by LogMedicationIntent ("log ibuprofen"). A JSON string of
+  // Doses queued by LogMedicationIntent ("log ibuprofen") and the Medications
+  // widget's LogDoseButtonIntent. A JSON string of
   // records, read-and-clear — see src/utils/widgetSync.ts.
   drainPendingDoses(): Promise<string>;
   // Dreams queued by LogDreamIntent ("log a dream"). A JSON string of
@@ -92,6 +93,12 @@ interface TodoWidgetBridgeNativeModule {
   // drain that ran with nobody there to hand them to — see tapsToRequeue in
   // src/utils/widgetQuietTaps.ts.
   requeueQuietTaps(jsonString: string): Promise<boolean>;
+  // Fired when a Siri tool is waiting in SiriRequests.swift for an answer.
+  addListener(eventName: 'onSiriRequest', listener: () => void): { remove(): void };
+  // The requests nobody has taken yet, as a JSON array, and the answer to one.
+  // See src/utils/siriRequests.ts for both shapes.
+  takeSiriRequests(): Promise<string>;
+  replyToSiri(id: string, jsonString: string): Promise<boolean>;
 }
 
 const TodoWidgetBridge = requireNativeModule<TodoWidgetBridgeNativeModule>('TodoWidgetBridge');
@@ -220,3 +227,16 @@ export function addWatchQueuedWorkListener(listener: () => void): { remove(): vo
 export function requeueQuietTaps(jsonString: string): Promise<boolean> {
   return TodoWidgetBridge.requeueQuietTaps(jsonString);
 }
+
+// One check for the event too: a binary has all three or none.
+export const addSiriRequestListener = hasNative('takeSiriRequests')
+  ? (listener: () => void): { remove(): void } => TodoWidgetBridge.addListener('onSiriRequest', listener)
+  : undefined;
+
+export const takeSiriRequests = hasNative('takeSiriRequests')
+  ? (): Promise<string> => TodoWidgetBridge.takeSiriRequests()
+  : undefined;
+
+export const replyToSiri = hasNative('replyToSiri')
+  ? (id: string, jsonString: string): Promise<boolean> => TodoWidgetBridge.replyToSiri(id, jsonString)
+  : undefined;

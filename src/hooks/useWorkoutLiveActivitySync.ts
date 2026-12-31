@@ -43,6 +43,7 @@ function currentRun(): WorkoutRun | null {
       exercises: workouts.exercises,
       unit: settings.workoutUnit,
       distanceUnit: settings.workoutDistanceUnit,
+      dumbbellEntry: settings.dumbbellEntry,
       rest,
     },
     { enabled: settings.workoutLiveActivity, workoutsEnabled: settings.workoutsEnabled },
@@ -94,7 +95,8 @@ export function useWorkoutLiveActivitySync(): void {
         state.workoutLiveActivity !== prev.workoutLiveActivity ||
         state.workoutsEnabled !== prev.workoutsEnabled ||
         state.workoutUnit !== prev.workoutUnit ||
-        state.workoutDistanceUnit !== prev.workoutDistanceUnit
+        state.workoutDistanceUnit !== prev.workoutDistanceUnit ||
+        state.dumbbellEntry !== prev.dumbbellEntry
       ) {
         sync();
       }

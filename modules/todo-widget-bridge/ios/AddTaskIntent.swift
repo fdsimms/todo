@@ -53,27 +53,50 @@ private func addPendingTaskTitle(_ title: String) {
 }
 
 // Backs the Action Button (and Siri, and the Shortcuts app) via the
-// AppShortcut declared below. Runs out of process from the RN/JS side the
-// same way CompleteTaskIntent does (CompleteTaskIntent.swift, beside this file)
-// and for the same reason — this Swift code has no way to reach the app's
-// SQLite database or the recurrence/streak/chain logic that addTask() runs in
-// JS — so it only queues the dictated title and opens the app
-// (openAppWhenRun) to finish the job:
-// processPendingAddTasks() in widgetSync.ts drains the queue on launch/
-// foreground and calls the real addTask(). Deliberately silent on arrival:
-// no navigation, no sheet, no question, since the whole point is a task
-// captured without looking at the screen. `dundundun://add?title=…` asks first
-// (handleIncomingUrl in deepLinks.ts), because any web page can open a link.
+// AppShortcut declared below, and is a Siri tool (SiriQuestionIntents.swift).
+// Swift has no way to reach the app's SQLite database or the
+// recurrence/streak/chain logic that addTask() runs in JS, so the app adds the
+// task (SiriRequests.swift) and says so, without coming to the front. No
+// navigation, no sheet: the whole point is a task captured without looking at
+// the screen. `dundundun://add?title=…` asks first (handleIncomingUrl in
+// deepLinks.ts), because any web page can open a link.
+//
+// A title alone is written to the queue first, then the app is asked to drain
+// it (processPendingAddTasks in widgetSync.ts), so it can't be lost. One with a
+// project or a day goes to the app directly, because which project was meant
+// may have to be asked. If the app never answers that, the title is queued by
+// itself and Siri says what was left off.
+@AppIntent(.tool)
 struct AddTaskIntent: AppIntent {
     static var title: LocalizedStringResource = "Add Task"
-    static var description = IntentDescription("Adds a task to dundundun.")
-    static var openAppWhenRun: Bool = true
+    static var description = IntentDescription(
+        "Adds a task to the person's to-do list in dundundun, or to one of their projects or lists there. Not for groceries."
+    )
 
-    @Parameter(title: "Task", requestValueDialog: IntentDialog("What do you want to add?"))
+    @Parameter(
+        title: "Task",
+        description: "What to do, in the person's own words, without the project or the day",
+        requestValueDialog: IntentDialog("What do you want to add?")
+    )
     var title: String
 
+    @Parameter(
+        title: "Project",
+        description: "The name of the project or list to add it to. Leave empty when the person didn't name one."
+    )
+    var project: String?
+
+    @Parameter(
+        title: "When",
+        description: "The day to do it, with a time or a repeat if one was said, in plain words, such as \"tomorrow at 3 PM\", \"Friday\", \"January 5\" or \"every Monday\". Leave empty when the person didn't say."
+    )
+    var when: String?
+
     static var parameterSummary: some ParameterSummary {
-        Summary("Add \(\.$title)")
+        Summary("Add \(\.$title)") {
+            \.$project
+            \.$when
+        }
     }
 
     init() {}
@@ -82,11 +105,37 @@ struct AddTaskIntent: AppIntent {
         self.title = title
     }
 
-    func perform() async throws -> some IntentResult {
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return .result() }
-        addPendingTaskTitle(trimmed)
-        return .result()
+        guard !trimmed.isEmpty else {
+            let say = "Nothing was said, so nothing was added."
+            return .result(value: say, dialog: siriDialog(say))
+        }
+        guard Self.isSaid(project) || Self.isSaid(when) else {
+            addPendingTaskTitle(trimmed)
+            let say = await siriCapture("task", done: "Added “\(trimmed)”.")
+            return .result(value: say, dialog: siriDialog(say))
+        }
+
+        let request = SiriRequest(kind: "addTask", title: trimmed, project: project, when: when)
+        let outcome = try await siriAnswer(request) {
+            try await $project.requestDisambiguation(among: $0, dialog: $1)
+        }
+        // Withdrawn before the app took it, so queueing the title can't add it twice.
+        if case .notTaken = outcome {
+            addPendingTaskTitle(trimmed)
+            let left = [Self.isSaid(project) ? "project" : nil, Self.isSaid(when) ? "day" : nil]
+                .compactMap { $0 }
+                .joined(separator: " or ")
+            let say = "dundundun didn’t answer, so “\(trimmed)” is saved without its \(left). It’ll be there the next time you open the app."
+            return .result(value: say, dialog: siriDialog(say))
+        }
+        let say = siriWords(outcome)
+        return .result(value: say, dialog: siriDialog(say))
+    }
+
+    private static func isSaid(_ text: String?) -> Bool {
+        !(text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }
 

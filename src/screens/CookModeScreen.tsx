@@ -63,7 +63,7 @@ import { fieldLabel, pageTitle, rowMeta, rowTitle, sectionHead } from '../theme/
 import { haptics } from '../utils/haptics';
 import { animateLayout } from '../utils/layoutAnimation';
 import { clearCookPosition, restingCookPosition, saveCookPosition } from '../utils/cookPosition';
-import { clampStepIndex, cookNotesPanel, cookSteps, cookTextMetrics, describeStepPosition, type CookTextSize } from '../utils/cookMode';
+import { clampStepIndex, cookNotesPanel, cookSteps, cookTextMetrics, describeStepPosition, hasMiseEnPlace, moveCook, type CookPlace, type CookTextSize } from '../utils/cookMode';
 import {
   defaultRepeatRounds,
   formatStepDuration,
@@ -308,7 +308,7 @@ function CookModeBody({
     () => ovenSetupsFor(recipe, recipesById, unitSystem, steps, resolution),
     [recipe, recipesById, unitSystem, steps, resolution]
   );
-  const hasIngredients = ingredients.length > 0 || blanks.length > 0 || ovenSetups.length > 0;
+  const hasIngredients = hasMiseEnPlace({ ingredients: ingredients.length, blanks: blanks.length, ovenSetups: ovenSetups.length });
   const [fillingBlanks, setFillingBlanks] = useState(false);
   const [scaleOpen, setScaleOpen] = useState(false);
   const [textSizeOpen, setTextSizeOpen] = useState(false);
@@ -553,8 +553,16 @@ function CookModeBody({
   // ==== navigation: mise en place, step to step, then the end screen ====
   const atLast = index >= 0 && index === steps.length - 1;
 
-  const startCooking = () => {
-    haptics.tap();
+  // Where Next and Back lead is `moveCook`'s, shared with "next step" said to
+  // Siri, which moves this page through `page` below.
+  const place: CookPlace = { rawIndex: index, finished: atEnd };
+  const placeAfter = (from: CookPlace, move: 'next' | 'back') => moveCook(from, move, { stepCount: steps.length, hasMise: hasIngredients });
+  const goTo = (to: CookPlace) => {
+    setRawIndex(to.rawIndex);
+    setFinished(to.finished);
+  };
+
+  const beginCook = () => {
     // Starting the cook timer here (rather than leaving it to a second tap on
     // RecipeTimerRow) is the indicator that a cook is actually underway: the
     // elapsed stopwatch and progress bar start moving the moment mise en
@@ -566,25 +574,38 @@ function CookModeBody({
     const plan = startCookingPlan({ prepRunning: prepTimer.running, cookInProgress: cookTimer.inProgress });
     if (plan.pausePrep) prepTimer.onToggle();
     if (plan.startCook) cookTimer.onToggle();
+  };
+
+  const startCooking = () => {
+    haptics.tap();
+    beginCook();
     setRawIndex(0);
   };
 
   const goBack = () => {
     haptics.tap();
-    // Off the end screen, back onto the last step: a Done pressed a step
-    // early is undone where it was pressed.
-    if (atEnd) {
-      setFinished(false);
-      return;
-    }
-    // Step 1's Back returns to the mise en place screen when there was one to
-    // leave, rather than sitting disabled at the start of the method.
-    if (index === 0 && hasIngredients) {
-      setRawIndex(-1);
-      return;
-    }
-    setRawIndex(Math.max(0, index - 1));
+    goTo(placeAfter(place, 'back'));
   };
+
+  // What Siri moves. Read through a ref, so a request that lands between two
+  // renders starts from where the last one left the page.
+  const page = useRef({ place, move: (_: 'next' | 'back'): CookPlace => place });
+  page.current = {
+    place,
+    move: move => {
+      const from = page.current.place;
+      const to = placeAfter(from, move);
+      if (from.rawIndex === -1 && to.rawIndex >= 0) beginCook();
+      goTo(to);
+      page.current.place = to;
+      return to;
+    },
+  };
+  useEffect(() => {
+    const open = { recipeId: recipe.id, place: () => page.current.place, move: (move: 'next' | 'back') => page.current.move(move) };
+    useCookModeStore.setState({ page: open });
+    return () => useCookModeStore.setState(s => (s.page === open ? { page: null } : s));
+  }, [recipe.id]);
 
   const close = () => {
     Keyboard.dismiss();
@@ -622,16 +643,12 @@ function CookModeBody({
   };
 
   const goNext = () => {
-    if (atLast) {
-      // Finishing the whole method should read as more than one more step
-      // done — same distinction TaskItem/TaskCheckbox draw for a chain's
-      // last task, borrowed here for a recipe's last step.
-      haptics.chainFinish();
-      setFinished(true);
-      return;
-    }
-    haptics.tap();
-    setRawIndex(index + 1);
+    // Finishing the whole method should read as more than one more step
+    // done — same distinction TaskItem/TaskCheckbox draw for a chain's
+    // last task, borrowed here for a recipe's last step.
+    if (atLast) haptics.chainFinish();
+    else haptics.tap();
+    goTo(placeAfter(place, 'next'));
   };
 
   // Both offers leave cook mode *and* raise a sheet on the recipe screen

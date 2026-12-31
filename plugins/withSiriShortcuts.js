@@ -7,6 +7,8 @@ const { withEntitlementsPlist } = require('@expo/config-plugins');
 // without it Siri reports it doesn't understand the request even though the
 // same shortcut runs fine tapped or from the Action Button. NSSiriUsageDescription
 // (app.json's ios.infoPlist) is the other half — both are required together.
+// Apple's page on tool intents (docs/native-targets.md), which is what Siri uses
+// instead on iOS 27.3, names no entitlement. This stays for older versions.
 const withSiriShortcuts = config => {
   return withEntitlementsPlist(config, mod => {
     mod.modResults['com.apple.developer.siri'] = true;

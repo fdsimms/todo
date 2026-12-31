@@ -17,9 +17,11 @@ import Foundation
 // TodoWidgetBridgeModule.swift), since nothing here can open the app's SQLite.
 //
 // perform() only queues what was asked, with the moment, and opens the app;
-// processPendingWorkoutStarts in src/utils/widgetSync.ts starts it on the next
-// foreground, newest entry only. Starting a workout lays its sets out, links
-// its task and opens workout mode, none of which this process can reach.
+// processPendingWorkoutStarts in src/utils/widgetSync.ts starts it, newest
+// entry only: on coming to the front, or because `tell` (SiriRequests.swift)
+// said so, for a request made with the app already in front. Starting a workout
+// lays its sets out, links its task and opens workout mode, none of which Swift
+// can reach.
 //
 // Main app only (the podspec's glob): no widget names these intents, and an
 // intent that opens the app has to run in the app's own process anyway (see
@@ -67,18 +69,21 @@ private enum WorkoutStartStore {
 
     static func append(_ start: PendingStart) {
         guard let fileURL = fileURL(pendingFileName) else { return }
-        var queued: [PendingStart] = []
-        if let data = try? Data(contentsOf: fileURL),
-           let decoded = try? JSONDecoder().decode([PendingStart].self, from: data) {
-            queued = decoded
+        // One coordinated write with the app's drain (WatchSession.swift).
+        coordinatedQueueWrite(fileURL) { url in
+            var queued: [PendingStart] = []
+            if let data = try? Data(contentsOf: url),
+               let decoded = try? JSONDecoder().decode([PendingStart].self, from: data) {
+                queued = decoded
+            }
+            queued.append(start)
+            guard let data = try? JSONEncoder().encode(queued) else { return }
+            try? FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try? data.write(to: url, options: .atomic)
         }
-        queued.append(start)
-        guard let data = try? JSONEncoder().encode(queued) else { return }
-        try? FileManager.default.createDirectory(
-            at: fileURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try? data.write(to: fileURL, options: .atomic)
     }
 }
 
@@ -149,11 +154,14 @@ struct RoutineQuery: EntityStringQuery {
     }
 }
 
+@AppIntent(.tool)
 struct StartWorkoutIntent: AppIntent {
     static var title: LocalizedStringResource = "Start Workout"
-    static var description = IntentDescription("Starts your workout: the one in progress, today's workout task, or your program's next routine.")
+    static var description = IntentDescription("Opens the person's workout and starts it: the one in progress, today's workout task, or their program's next routine.")
 
-    // The same pair MarkDisposedIntent and LogMedicationIntent carry.
+    // Workout mode is on the screen, so this opens the app. `openAppWhenRun` is
+    // deprecated in iOS 26 in favor of supportedModes below, and kept for the
+    // versions before it (CompleteTaskIntent.swift).
     static var openAppWhenRun: Bool = true
 
     @available(iOS 26.0, *)
@@ -169,13 +177,15 @@ struct StartWorkoutIntent: AppIntent {
                 at: ISO8601DateFormatter().string(from: Date())
             )
         )
+        SiriRequests.shared.tell(SiriRequest(kind: "capture", queue: "workout"))
         return .result()
     }
 }
 
+@AppIntent(.tool)
 struct StartRoutineIntent: AppIntent {
     static var title: LocalizedStringResource = "Start a Routine"
-    static var description = IntentDescription("Starts a workout from one of your routines.")
+    static var description = IntentDescription("Opens the app and starts a workout from one of the person's saved routines, by name.")
 
     // The same pair as above.
     static var openAppWhenRun: Bool = true
@@ -183,7 +193,11 @@ struct StartRoutineIntent: AppIntent {
     @available(iOS 26.0, *)
     static var supportedModes: IntentModes { .foreground(.immediate) }
 
-    @Parameter(title: "Routine", requestValueDialog: IntentDialog("Which routine?"))
+    @Parameter(
+        title: "Routine",
+        description: "The saved workout routine to start, by its name",
+        requestValueDialog: IntentDialog("Which routine?")
+    )
     var routine: RoutineEntity
 
     static var parameterSummary: some ParameterSummary {
@@ -200,6 +214,7 @@ struct StartRoutineIntent: AppIntent {
                 at: ISO8601DateFormatter().string(from: Date())
             )
         )
+        SiriRequests.shared.tell(SiriRequest(kind: "capture", queue: "workout"))
         return .result()
     }
 }

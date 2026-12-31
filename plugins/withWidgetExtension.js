@@ -69,10 +69,12 @@ const SHARED_SWIFT_FILES = [
   'FocusActivityAttributes.swift',
   'WorkoutActivityAttributes.swift',
   'CompleteTaskIntent.swift',
-  // The Medications widget's buttons name LogMedicationIntent, which opens
+  // The Medications widget's buttons name LogDoseButtonIntent, which opens
   // the app, so it compiles into both targets exactly as CompleteTaskIntent
-  // does. It keeps its own file-private App Group helpers for that reason.
-  'LogMedicationIntent.swift',
+  // does. It keeps its own file-private App Group helpers for that reason. The
+  // Siri tool (LogMedicationIntent.swift) is the app's alone: it waits for an
+  // answer through SiriRequests.swift, which the widget has no use for.
+  'LogDoseButtonIntent.swift',
 ];
 
 const ALL_SWIFT_FILES = [

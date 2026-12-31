@@ -1,4 +1,5 @@
 import type { DistanceUnit } from './distanceUnit';
+import { weightScale, type DumbbellEntry } from './dumbbellLoad';
 import { lowerFirst } from './capitalize';
 import type { Exercise, RestTimer, WorkoutSession, WorkoutSet } from '../types';
 import type { WeightUnit } from './weightLog';
@@ -84,7 +85,7 @@ function truncate(text: string, max: number): string {
 }
 
 /** The set the Lock Screen is about, in its own words. */
-interface NextSetWords {
+export interface NextSetWords {
   setId: string;
   exerciseName: string;
   /** "Set 3 of 4", "Warm-up", "Drop set". */
@@ -95,7 +96,13 @@ interface NextSetWords {
   line: string | null;
 }
 
-function nextSetWords(sets: readonly WorkoutSet[], exercises: readonly Exercise[], unit: WeightUnit, distanceUnit: DistanceUnit): NextSetWords | null {
+export function nextSetWords(
+  sets: readonly WorkoutSet[],
+  exercises: readonly Exercise[],
+  unit: WeightUnit,
+  distanceUnit: DistanceUnit,
+  dumbbellEntry: DumbbellEntry,
+): NextSetWords | null {
   const next = nextSet(sets);
   if (!next) return null;
   const exercise = sessionExercises(sets).find(e => e.exerciseId === next.exerciseId);
@@ -103,13 +110,13 @@ function nextSetWords(sets: readonly WorkoutSet[], exercises: readonly Exercise[
   // "of 4" counts the working sets only, the ones the SET column numbers.
   const working = exercise ? exercise.sets.filter(s => setBadge(s.kind) === null).length : 0;
   const isWorking = setBadge(next.kind) === null;
-  const kind = catalogExercise(exercises, next.exerciseId)?.kind ?? 'weight_reps';
+  const known = catalogExercise(exercises, next.exerciseId);
   return {
     setId: next.id,
     exerciseName: exerciseName(exercises, next.exerciseId),
     which: isWorking ? `Set ${label} of ${working}` : setName(next.kind, label),
     compact: isWorking ? `${label} / ${working}` : setName(next.kind, label),
-    line: formatSetLine(next, kind, unit, distanceUnit, true),
+    line: formatSetLine(next, known?.kind ?? 'weight_reps', unit, distanceUnit, true, weightScale(known, dumbbellEntry)),
   };
 }
 
@@ -126,15 +133,17 @@ export function buildWorkoutRun(
     exercises: readonly Exercise[];
     unit: WeightUnit;
     distanceUnit: DistanceUnit;
+    /** Whether a two-dumbbell weight is shown as the pair, as workout mode shows it. */
+    dumbbellEntry: DumbbellEntry;
     rest: RestTimer | null;
   },
   opts: { enabled: boolean; workoutsEnabled: boolean },
 ): WorkoutRun | null {
-  const { session, sets, exercises, unit, distanceUnit, rest } = input;
+  const { session, sets, exercises, unit, distanceUnit, dumbbellEntry, rest } = input;
   if (!opts.enabled || !opts.workoutsEnabled || !session || session.endedAt !== null) return null;
 
   const startedAtMs = Date.parse(session.startedAt);
-  const next = nextSetWords(sets, exercises, unit, distanceUnit);
+  const next = nextSetWords(sets, exercises, unit, distanceUnit, dumbbellEntry);
   const setDoneUrl = next ? workoutLinkUrl('set-done', session.id, { set: next.setId }) : '';
   const resting = rest !== null && rest.sessionId === session.id && isStepTimerRunning(rest);
 

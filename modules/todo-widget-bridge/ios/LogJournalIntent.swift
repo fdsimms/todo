@@ -11,8 +11,8 @@ import Foundation
 // ("journal"), which is what tells processPendingDreams in
 // src/utils/widgetSync.ts which log to write it into; a record without one is a
 // dream, so a file the older intent wrote still reads right. Nothing here reads
-// the journal, and the app navigates nowhere on arrival, so the journal's Face
-// ID lock stays closed: this can only add.
+// the journal, and the app navigates nowhere, so the journal's Face ID lock
+// stays closed: this can only add.
 private enum PendingJournalStore {
     // Must match the same literals in LogDreamIntent.swift and
     // TodoWidgetBridgeModule.swift, which drains the file. File-scoped
@@ -39,32 +39,38 @@ private enum PendingJournalStore {
 
     static func append(_ entry: PendingEntry) {
         guard let fileURL = fileURL() else { return }
-        var queued: [PendingEntry] = []
-        if let data = try? Data(contentsOf: fileURL),
-           let decoded = try? JSONDecoder().decode([PendingEntry].self, from: data) {
-            queued = decoded
+        // One coordinated write with the app's drain, which can run at any moment
+        // now that these are applied as they are asked for (WatchSession.swift).
+        coordinatedQueueWrite(fileURL) { url in
+            var queued: [PendingEntry] = []
+            if let data = try? Data(contentsOf: url),
+               let decoded = try? JSONDecoder().decode([PendingEntry].self, from: data) {
+                queued = decoded
+            }
+            queued.append(entry)
+            guard let data = try? JSONEncoder().encode(queued) else { return }
+            try? FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try? data.write(to: url, options: .atomic)
         }
-        queued.append(entry)
-        guard let data = try? JSONEncoder().encode(queued) else { return }
-        try? FileManager.default.createDirectory(
-            at: fileURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try? data.write(to: fileURL, options: .atomic)
     }
 }
 
+@AppIntent(.tool)
 struct LogJournalIntent: AppIntent {
     static var title: LocalizedStringResource = "Log a Journal Entry"
-    static var description = IntentDescription("Writes an entry in your journal.")
+    static var description = IntentDescription("Writes an entry in the person's journal.")
 
-    // The same pair MarkDisposedIntent and LogMedicationIntent carry.
-    static var openAppWhenRun: Bool = true
+    // The journal stays behind an unlocked phone, as it does in the app.
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @available(iOS 26.0, *)
-    static var supportedModes: IntentModes { .foreground(.immediate) }
-
-    @Parameter(title: "Entry", requestValueDialog: IntentDialog("What do you want to write down?"))
+    @Parameter(
+        title: "Entry",
+        description: "What to write in the journal, in the person's own words",
+        requestValueDialog: IntentDialog("What do you want to write down?")
+    )
     var entry: String
 
     static var parameterSummary: some ParameterSummary {
@@ -77,9 +83,12 @@ struct LogJournalIntent: AppIntent {
         self.entry = entry
     }
 
-    func perform() async throws -> some IntentResult {
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let trimmed = entry.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return .result() }
+        guard !trimmed.isEmpty else {
+            let say = "Nothing was said, so nothing was added."
+            return .result(value: say, dialog: siriDialog(say))
+        }
         PendingJournalStore.append(
             PendingJournalStore.PendingEntry(
                 text: trimmed,
@@ -87,6 +96,7 @@ struct LogJournalIntent: AppIntent {
                 kind: "journal"
             )
         )
-        return .result()
+        let say = await siriCapture("journal", done: "Saved to your journal.")
+        return .result(value: say, dialog: siriDialog(say))
     }
 }

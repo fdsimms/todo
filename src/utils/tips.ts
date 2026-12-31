@@ -1080,9 +1080,9 @@ export const TIPS: Tip[] = [
     area: 'app',
     icon: 'chatbox-ellipses-outline',
     title: 'Siri works with dundundun directly',
-    body: 'Say “Hey Siri, add a task in dundundun” to add a task, or “Mark bananas as used up in dundundun” to mark a pantry item as finished. Neither needs setup.',
+    body: 'Say “Add a task in dundundun” or “Mark bananas as used up in dundundun”. With Apple Intelligence on iOS 27.3 or later, you can also ask “What’s next in dundundun?” or say “Check off laundry in dundundun”, and Siri answers without opening the app.',
     keywords: ['siri', 'voice', 'hey siri', 'shortcut', 'shortcuts', 'action button', 'say',
-      'used up', 'gone bad', 'dictate'],
+      'used up', 'gone bad', 'dictate', 'ask', 'check off', 'apple intelligence'],
   },
   {
     id: 'calendar-busy',

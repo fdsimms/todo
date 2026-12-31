@@ -268,8 +268,44 @@ private func sharedTaskImageURL(named name: String) -> URL? {
   return sharedTaskImagesDirectoryURL()?.appendingPathComponent(name)
 }
 
+// Reads and clears one of the queues the Siri intents append to, as a JSON
+// array of its entries.
+//
+// The read and the delete are one coordinated write, as every append is
+// (`coordinatedQueueWrite`, WatchSession.swift). These drains run while an
+// intent waits for them (SiriRequests.swift), so a second sentence can be
+// appending at that moment, and its entry must not be deleted unread.
+//
+// Re-encoded from the decoded entries rather than handed back as it was, so JS
+// is given something it can parse, and a file too damaged to decode is still
+// deleted: left in place it would fail the same way on every launch.
+private func drainIntentQueue<Entry: Codable>(_ fileName: String, of _: Entry.Type) -> String {
+  var json = "[]"
+  TodoWidgetExceptionCatcher.runCatchingExceptions {
+    guard let containerURL = FileManager.default.containerURL(
+      forSecurityApplicationGroupIdentifier: appGroupID
+    ) else {
+      return
+    }
+
+    let fileURL = containerURL
+      .appendingPathComponent("Library/Application Support", isDirectory: true)
+      .appendingPathComponent(fileName)
+
+    coordinatedQueueWrite(fileURL) { url in
+      guard let data = try? Data(contentsOf: url) else { return }
+      defer { try? FileManager.default.removeItem(at: url) }
+      guard let decoded = try? JSONDecoder().decode([Entry].self, from: data),
+            let reencoded = try? JSONEncoder().encode(decoded) else { return }
+      json = String(data: reencoded, encoding: .utf8) ?? "[]"
+    }
+  }
+  return json
+}
+
 public class TodoWidgetBridgeModule: Module {
   private var watchWorkObserver: NSObjectProtocol?
+  private var siriRequestObserver: NSObjectProtocol?
 
   public func definition() -> ModuleDefinition {
     Name("TodoWidgetBridge")
@@ -277,7 +313,10 @@ public class TodoWidgetBridgeModule: Module {
     // Fired when a tap or a dictated task from the Apple Watch has just been
     // queued (WatchSession.swift), so a running app drains it at once instead
     // of at its next foreground. Carries nothing: the queue is the payload.
-    Events("onWatchQueuedWork")
+    //
+    // onSiriRequest: a Siri tool is waiting for an answer (SiriRequests.swift).
+    // Carries nothing either: JS takes what is waiting with takeSiriRequests.
+    Events("onWatchQueuedWork", "onSiriRequest")
 
     OnStartObserving("onWatchQueuedWork") {
       guard self.watchWorkObserver == nil else { return }
@@ -303,6 +342,43 @@ public class TodoWidgetBridgeModule: Module {
         NotificationCenter.default.removeObserver(observer)
         self.watchWorkObserver = nil
       }
+    }
+
+    OnStartObserving("onSiriRequest") {
+      guard self.siriRequestObserver == nil else { return }
+      self.siriRequestObserver = NotificationCenter.default.addObserver(
+        forName: .todoSiriRequest,
+        object: nil,
+        queue: nil
+      ) { [weak self] _ in
+        self?.sendEvent("onSiriRequest", [:])
+      }
+      // Asked before anything listened: Siri started the app to ask it.
+      if SiriRequests.shared.hasUntaken() {
+        DispatchQueue.main.async { [weak self] in
+          self?.sendEvent("onSiriRequest", [:])
+        }
+      }
+    }
+
+    OnStopObserving("onSiriRequest") {
+      if let observer = self.siriRequestObserver {
+        NotificationCenter.default.removeObserver(observer)
+        self.siriRequestObserver = nil
+      }
+    }
+
+    // The requests Siri is waiting on, as a JSON array of `SiriRequest`
+    // (src/utils/siriRequests.ts). Taking one is a promise to answer it: from
+    // here on, Siri no longer says that nothing happened.
+    AsyncFunction("takeSiriRequests") { () -> String in
+      SiriRequests.shared.take()
+    }
+
+    // The answer to one, as the JSON of `SiriReply`. False when Siri had
+    // stopped waiting.
+    AsyncFunction("replyToSiri") { (id: String, replyJSON: String) -> Bool in
+      SiriRequests.shared.reply(id, replyJSON)
     }
 
     // The watch's copy of the snapshot: the widget's shape with larger caps
@@ -543,155 +619,43 @@ public class TodoWidgetBridgeModule: Module {
     }
 
     // Reads and clears the queue MarkDisposedIntent writes — "mark bananas as
-    // used up", spoken to Siri. Same read-and-delete shape as the two drains
-    // above and for the same reason: `markOutOfMany` clears the row's
+    // used up", spoken to Siri. `markOutOfMany` clears the row's
     // expiry/frozen/opened state, drops its live "Use up X" task and registers
-    // an undo entry, none of which this process can reach.
+    // an undo entry, none of which Swift can reach.
     //
-    // Returns a JSON string rather than the `[String]` its neighbours return
-    // because each entry is a record, not a scalar. It is re-encoded from the
-    // decoded payloads rather than handed back verbatim so the JS side is
-    // guaranteed something parseable, and so a file corrupt enough to fail
-    // decoding is still deleted — left in place it would fail the same way on
-    // every launch, and the drain would never come back.
+    // This and the five below return a JSON string rather than the `[String]`
+    // of the drains above because each entry is a record (`drainIntentQueue`).
     AsyncFunction("drainPendingDisposals") { () -> String in
-      var json = "[]"
-      TodoWidgetExceptionCatcher.runCatchingExceptions {
-        guard let containerURL = FileManager.default.containerURL(
-          forSecurityApplicationGroupIdentifier: appGroupID
-        ) else {
-          return
-        }
-
-        let fileURL = containerURL
-          .appendingPathComponent("Library/Application Support", isDirectory: true)
-          .appendingPathComponent(pendingDisposalsFileName)
-
-        guard let data = try? Data(contentsOf: fileURL) else { return }
-        defer { try? FileManager.default.removeItem(at: fileURL) }
-        guard let decoded = try? JSONDecoder().decode([PendingDisposalPayload].self, from: data) else {
-          return
-        }
-        guard let reencoded = try? JSONEncoder().encode(decoded) else { return }
-        json = String(data: reencoded, encoding: .utf8) ?? "[]"
-      }
-      return json
+      drainIntentQueue(pendingDisposalsFileName, of: PendingDisposalPayload.self)
     }
 
-    // Reads and clears the queue LogMedicationIntent writes ("log ibuprofen").
-    // The same read-and-delete shape as drainPendingDisposals, for the same
-    // reasons: recording a dose runs the limit and supply checks in JS, and a
-    // corrupt file is deleted rather than failing on every launch.
+    // Reads and clears the queue LogMedicationIntent and the Medications
+    // widget's LogDoseButtonIntent write ("log ibuprofen"). Recording a dose
+    // runs the limit and supply checks in JS.
     AsyncFunction("drainPendingDoses") { () -> String in
-      var json = "[]"
-      TodoWidgetExceptionCatcher.runCatchingExceptions {
-        guard let containerURL = FileManager.default.containerURL(
-          forSecurityApplicationGroupIdentifier: appGroupID
-        ) else {
-          return
-        }
-
-        let fileURL = containerURL
-          .appendingPathComponent("Library/Application Support", isDirectory: true)
-          .appendingPathComponent(pendingDosesFileName)
-
-        guard let data = try? Data(contentsOf: fileURL) else { return }
-        defer { try? FileManager.default.removeItem(at: fileURL) }
-        guard let decoded = try? JSONDecoder().decode([PendingDosePayload].self, from: data) else {
-          return
-        }
-        guard let reencoded = try? JSONEncoder().encode(decoded) else { return }
-        json = String(data: reencoded, encoding: .utf8) ?? "[]"
-      }
-      return json
+      drainIntentQueue(pendingDosesFileName, of: PendingDosePayload.self)
     }
 
     // Reads and clears the queue LogDreamIntent and LogJournalIntent write ("log a
-    // dream", "write in my journal"). The
-    // same read-and-delete shape as drainPendingDoses: a corrupt file is
-    // deleted rather than failing on every launch.
+    // dream", "write in my journal").
     AsyncFunction("drainPendingDreams") { () -> String in
-      var json = "[]"
-      TodoWidgetExceptionCatcher.runCatchingExceptions {
-        guard let containerURL = FileManager.default.containerURL(
-          forSecurityApplicationGroupIdentifier: appGroupID
-        ) else {
-          return
-        }
-
-        let fileURL = containerURL
-          .appendingPathComponent("Library/Application Support", isDirectory: true)
-          .appendingPathComponent(pendingDreamsFileName)
-
-        guard let data = try? Data(contentsOf: fileURL) else { return }
-        defer { try? FileManager.default.removeItem(at: fileURL) }
-        guard let decoded = try? JSONDecoder().decode([PendingDreamPayload].self, from: data) else {
-          return
-        }
-        guard let reencoded = try? JSONEncoder().encode(decoded) else { return }
-        json = String(data: reencoded, encoding: .utf8) ?? "[]"
-      }
-      return json
+      drainIntentQueue(pendingDreamsFileName, of: PendingDreamPayload.self)
     }
 
-    // Reads and clears the queue LogFoodIntent writes ("log food"). The same
-    // read-and-delete shape as drainPendingDreams: a corrupt file is deleted
-    // rather than failing on every launch.
+    // Reads and clears the queue LogFoodIntent writes ("log food").
     AsyncFunction("drainPendingFoods") { () -> String in
-      var json = "[]"
-      TodoWidgetExceptionCatcher.runCatchingExceptions {
-        guard let containerURL = FileManager.default.containerURL(
-          forSecurityApplicationGroupIdentifier: appGroupID
-        ) else {
-          return
-        }
-
-        let fileURL = containerURL
-          .appendingPathComponent("Library/Application Support", isDirectory: true)
-          .appendingPathComponent(pendingFoodsFileName)
-
-        guard let data = try? Data(contentsOf: fileURL) else { return }
-        defer { try? FileManager.default.removeItem(at: fileURL) }
-        guard let decoded = try? JSONDecoder().decode([PendingFoodPayload].self, from: data) else {
-          return
-        }
-        guard let reencoded = try? JSONEncoder().encode(decoded) else { return }
-        json = String(data: reencoded, encoding: .utf8) ?? "[]"
-      }
-      return json
+      drainIntentQueue(pendingFoodsFileName, of: PendingFoodPayload.self)
     }
 
-    // Reads and clears the queue the four Shortcuts actions in
-    // ShortcutActionIntents.swift write. The same read-and-delete shape as
-    // drainPendingFoods.
+    // Reads and clears the queue the four actions in
+    // ShortcutActionIntents.swift write.
     AsyncFunction("drainPendingShortcutActions") { () -> String in
-      var json = "[]"
-      TodoWidgetExceptionCatcher.runCatchingExceptions {
-        guard let containerURL = FileManager.default.containerURL(
-          forSecurityApplicationGroupIdentifier: appGroupID
-        ) else {
-          return
-        }
-
-        let fileURL = containerURL
-          .appendingPathComponent("Library/Application Support", isDirectory: true)
-          .appendingPathComponent(pendingShortcutActionsFileName)
-
-        guard let data = try? Data(contentsOf: fileURL) else { return }
-        defer { try? FileManager.default.removeItem(at: fileURL) }
-        guard let decoded = try? JSONDecoder().decode([PendingShortcutActionPayload].self, from: data) else {
-          return
-        }
-        guard let reencoded = try? JSONEncoder().encode(decoded) else { return }
-        json = String(data: reencoded, encoding: .utf8) ?? "[]"
-      }
-      return json
+      drainIntentQueue(pendingShortcutActionsFileName, of: PendingShortcutActionPayload.self)
     }
 
     // Reads and clears the queue ToggleKeyLockIntent writes (the Shortcuts
-    // action a tag automation runs). The same read-and-delete shape as
-    // drainPendingDreams: a corrupt file is deleted rather than failing on
-    // every launch.
+    // action a tag automation runs). A corrupt file is deleted rather than
+    // failing on every launch.
     AsyncFunction("drainPendingKeyScans") { () -> String in
       var json = "[]"
       TodoWidgetExceptionCatcher.runCatchingExceptions {
@@ -717,32 +681,11 @@ public class TodoWidgetBridgeModule: Module {
     }
 
     // Reads and clears the queue StartWorkoutIntent and StartRoutineIntent
-    // write ("start my workout", "start Push A"). The same read-and-delete
-    // shape as drainPendingDoses: a corrupt file is deleted rather than failing
-    // on every launch. Which entry acts, and what it starts, is decided in JS
-    // (resolveQueuedWorkoutStart in src/utils/workoutSiri.ts).
+    // write ("start my workout", "start Push A"). Which entry acts, and what it
+    // starts, is decided in JS (resolveQueuedWorkoutStart in
+    // src/utils/workoutSiri.ts).
     AsyncFunction("drainPendingWorkoutStarts") { () -> String in
-      var json = "[]"
-      TodoWidgetExceptionCatcher.runCatchingExceptions {
-        guard let containerURL = FileManager.default.containerURL(
-          forSecurityApplicationGroupIdentifier: appGroupID
-        ) else {
-          return
-        }
-
-        let fileURL = containerURL
-          .appendingPathComponent("Library/Application Support", isDirectory: true)
-          .appendingPathComponent(pendingWorkoutStartsFileName)
-
-        guard let data = try? Data(contentsOf: fileURL) else { return }
-        defer { try? FileManager.default.removeItem(at: fileURL) }
-        guard let decoded = try? JSONDecoder().decode([PendingWorkoutStartPayload].self, from: data) else {
-          return
-        }
-        guard let reencoded = try? JSONEncoder().encode(decoded) else { return }
-        json = String(data: reencoded, encoding: .utf8) ?? "[]"
-      }
-      return json
+      drainIntentQueue(pendingWorkoutStartsFileName, of: PendingWorkoutStartPayload.self)
     }
 
     // Reads and clears the taps the widget applied without opening the app

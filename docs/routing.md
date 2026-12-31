@@ -151,6 +151,7 @@ here names a file it is the authority: the two maps are indexes, not write-ups.
 | the app asking whether you still have something | `src/utils/pantryCheckTasks.ts` — see `docs/arch/groceries.md` |
 | going through the whole pantry a card at a time | `src/utils/pantryReview.ts` + `src/components/PantryReviewSheet.tsx` — see `docs/arch/groceries.md` |
 | whether a thing got used up or went bad | `src/utils/itemDisposal.ts` — see `docs/arch/groceries.md` |
+| anything said to Siri: asking what's next, checking off or moving a task by name, adding to a project, cooking steps, sets, groceries | `src/utils/siriRun.ts` (what each one does) + `src/utils/siriAnswers.ts` (the words) + `src/utils/siriNames.ts` (which row was meant) + `src/utils/siriRequests.ts` (what Swift sends) + `SiriRequests.swift` and the intents beside it in `modules/todo-widget-bridge/ios/` — see `docs/arch/siri.md` |
 | saying that to Siri ("mark bananas as used up") | `modules/todo-widget-bridge/ios/MarkDisposedIntent.swift` + `src/utils/pantryIndex.ts` — see `docs/native-targets.md`. The intent whose phrase carries a value, so it resolves against an App Group index |
 | scanning a barcode into the list | `src/utils/gtin.ts` + `src/services/productLookup.ts` + `src/utils/scanResolve.ts` |
 | how much of a cooked dish ended up on your plate | `Recipe.cookedWeightG` + `src/utils/mealLog.ts` — see `docs/arch/recipes.md`. The plate over the weighed dish is the fraction eaten; servings stay for every dish nobody has weighed |
@@ -255,6 +256,7 @@ here names a file it is the authority: the two maps are indexes, not write-ups.
 | `docs/arch/slot-in.md` | A task that waits for a day that isn't full: the once-a-day decision, the floor that drains the queue, and what can't wait |
 | `docs/arch/focus-sessions.md` | Focus sessions: the plan, its breaks, and why a step that runs out waits |
 | `docs/arch/reminders-import.md` | Apple Reminders import, and the data it deletes elsewhere |
+| `docs/arch/siri.md` | Siri: how a question is answered without opening the app, which row a spoken name means, and what Siri may not do |
 | `docs/arch/app-lock.md` | The Face ID gate and the API key in the keychain |
 | `docs/arch/people.md` | The people layer: why it never scores or ranks anybody, and how birthdays work |
 | `docs/arch/mood-log.md` | The mood/symptom log, what its insights may claim, and the nudge's three rules |

@@ -819,9 +819,12 @@ notification through `syncAllOkAgainNotifications`.
 - **Quick add** reads "took ibuprofen 400mg" as a dose (`quickDose.ts`). Past
   tense only, and only when the line names a medication already logged or
   states an amount in a dose unit, so "took the car in" stays a task.
-- **Siri** ("log ibuprofen") and **the Medications widget**'s buttons both run
-  `LogMedicationIntent`, which queues the dose with the moment it was asked for
-  and opens the app; `processPendingDoses` records it. The entity resolves
+- **Siri** ("log ibuprofen", `LogMedicationIntent`) and **the Medications
+  widget**'s buttons (`LogDoseButtonIntent`) queue the dose with the moment it
+  was asked for, and `processPendingDoses` records it. The button opens the app;
+  Siri doesn't, says what was logged, and needs the phone unlocked. Siri also
+  answers "when did I last take ibuprofen?" from `limitStatus`, the limit the
+  log sheet shows (`docs/arch/siri.md`). The entity resolves
   against `siri_medication_index.json` (`medicationIndex.ts`), the pantry
   index's shape. The widget is home screen only: a list of what somebody takes
   does not belong on the lock screen.

@@ -189,9 +189,29 @@ the two runs compare exactly, which is how to prove a refactor left a target unc
   `AppShortcutsProvider` (`modules/todo-widget-bridge/ios/AddTaskIntent.swift`) live in the
   widget-bridge module for this reason: that module's podspec already globs every `.swift` file
   there into the main app target (see `TodoWidgetBridge.podspec`'s `s.source_files`) — no
-  target-injection plugin work needed, unlike a widget/share-extension addition. The intent
-  still can't reach the app's SQLite or JS logic, so it follows the
-  App-Group-queue-then-open-the-app shape.
+  target-injection plugin work needed, unlike a widget/share-extension addition. Swift
+  still can't reach the app's SQLite or JS logic, so an intent asks the running app for its answer
+  (next).
+- **A Siri intent gets its answer from JS through `SiriRequests.swift`, in memory.** iOS runs an
+  intent compiled into the app in the app's own process, starting it in the background when it isn't
+  running. `ask` holds the request and posts a notification; the module sends JS `onSiriRequest`; JS
+  takes what is waiting (`takeSiriRequests`), answers from the stores (`src/utils/siriRun.ts`) and
+  calls `replyToSiri`, which resumes `perform()`. The listener is registered at module scope
+  (`src/utils/backgroundRefresh.ts`), because a background launch may never render a screen, and the
+  event is sent again when JS first listens, because a cold launch asks before the bundle has loaded.
+  An intent that logs something still writes its App Group queue first and then asks the app to drain
+  it (`siriCapture`), so no answer never means nothing saved. What it says and when is
+  `docs/arch/siri.md`. Written without a compiler. The watch's wake-up works the same way, which is
+  the evidence that a background launch loads JS in time; an intent's own launch is unverified.
+- **`@AppIntent(.tool)` is what new Siri (iOS 27.3) hears, and one tool anywhere silences every App
+  Shortcut phrase.** Apple's "Bringing custom actions and content to Siri": "Adding any tool intent to
+  your app makes your App Shortcuts unavailable to Siri." They still run from Spotlight and the Action
+  Button, so `DundundunShortcuts` stays. So **every intent somebody could say has to carry the macro**;
+  `siriSwift.test.ts` fails on one that doesn't, and on a tool parameter with no `description`, which
+  is all Siri has to fill it from. The macro needs Xcode 27.3 or later to compile. It is a preview:
+  Apple says it works only in development-signed and internal TestFlight builds, so check that page
+  before an App Store build. It takes no raised deployment target (a type that declares no
+  availability gets `ToolIntent`'s), and there is no limit like the ten App Shortcuts below.
 - **An `AppIntent` that brings the app to the foreground must compile into the main app target
   too — an intent hosted *only* by a widget extension can never open the app.** Apple's
   "Configuring the runtime behavior of your app intents" states it outright: code in a widget
@@ -212,7 +232,9 @@ the two runs compare exactly, which is how to prove a refactor left a target unc
   The converse holds too: an intent that only queues work and never opens the app belongs in the
   widget target alone. `CompleteTaskQuietlyIntent` and `CheckGroceryItemIntent`
   (`targets/todo-widget/WidgetQuietIntents.swift`) are that case, and are listed in `SWIFT_FILES`,
-  not `SHARED_SWIFT_FILES`.
+  not `SHARED_SWIFT_FILES`. And an intent that Siri runs and answers belongs in the app alone: the
+  Medications widget's button has its own (`LogDoseButtonIntent.swift`, shared), because
+  `LogMedicationIntent` waits on `SiriRequests.swift`, which the widget doesn't compile.
 - **The custom shield screen is two targets, not one, and the layout is not yours.** A
   `ShieldConfigurationDataSource` (`ManagedSettingsUI`) draws the screen and is *never told
   about a tap*; `ShieldAction` only ever reaches a `ShieldActionDelegate` (`ManagedSettings`),
@@ -235,9 +257,9 @@ the two runs compare exactly, which is how to prove a refactor left a target unc
 - **`LogDreamIntent` (`modules/todo-widget-bridge/ios/LogDreamIntent.swift`) is the free-text shape
   with a timestamp.** `AddTaskIntent`'s phrase (nothing interpolated, Siri asks "What did you
   dream?") plus `LogMedicationIntent`'s queued record (`{ text, at }`, so a dream said on waking files
-  under that day however late the app drains it). It only appends to `pending_dreams.json`; the app
-  writes it through `useJournalStore.addEntry` on the next foreground (`processPendingDreams`,
-  `src/utils/dreamQueue.ts`) and navigates nowhere, so the journal's Face ID lock stays closed.
+  under that day however late the app drains it). It appends to `pending_dreams.json` and has the app
+  write it through `useJournalStore.addEntry` (`processPendingDreams`,
+  `src/utils/dreamQueue.ts`), which navigates nowhere, so the journal's Face ID lock stays closed.
   Written without a compiler: it copies the two intents above line for line, and a build is
   the first check on it.
 - **`LogFoodIntent` (`modules/todo-widget-bridge/ios/LogFoodIntent.swift`) is `LogDreamIntent`'s shape
@@ -259,22 +281,26 @@ the two runs compare exactly, which is how to prove a refactor left a target unc
   is an `AppEntity` with `MarkDisposedIntent`'s query over an index
   (`siri_workout_routines.json`, `src/utils/workoutSiri.ts`). Both append `{ routineId, name, at }`
   to `pending_workout_starts.json` and open the app, which starts the newest one
-  (`processPendingWorkoutStarts`). Main app only: no widget names them. **`StartRoutineIntent` is not
+  (`processPendingWorkoutStarts`). They also nudge the app without waiting (`tell`,
+  `SiriRequests.swift`), because said with the app already in front there is no foreground for the
+  drain to run on. Main app only: no widget names them. **`StartRoutineIntent` is not
   in `DundundunShortcuts`**: the provider is at iOS's limit of ten App Shortcuts, so the journal took
-  that phrase and the routine start is a Shortcuts action only (`Log Mood` and `Open Screen` are the
-  others). A new phrase has to replace one of the ten. Written without a
+  that phrase (`Log Mood` and `Open Screen` are the others left out). All three are Siri tools all the
+  same. A new phrase has to replace one of the ten. Written without a
   compiler, copying `LogMedicationIntent.swift` line for line.
 - **`ShortcutActionIntents.swift` holds four intents and one queue**: Log Water (optional glass
   count), Log Mood (an optional `AppEnum` level; none opens the mood log), Add to Grocery List
   (free text, `AddTaskIntent`'s follow-up question) and Open Screen (an `AppEnum` of routes). Each
-  appends `{ kind, value, count, at }` to `pending_shortcut_actions.json` and opens the app, which
-  applies them in order (`processPendingShortcutActions`, `src/utils/shortcutQueue.ts`); Open Screen
+  appends `{ kind, value, count, at }` to `pending_shortcut_actions.json` and has the app
+  apply them in order (`processPendingShortcutActions`, `src/utils/shortcutQueue.ts`). Open Screen and
+  a Log Mood with no level bring the app to the front; the rest answer without it. Open Screen
   goes through `openScreenByName`, so a switched-off screen stays shut. Main app only. Written
   without a compiler, copying `LogFoodIntent.swift` and `MarkDisposedIntent.swift`'s `AppEnum`.
 - **An app may have at most 10 App Shortcuts, and the build fails past it** ("each app may have at
   most 10 App Shortcuts"; Apple's DTS confirms there is no way round it). `DundundunShortcuts` is at
-  ten, so a new Siri phrase has to replace one. An intent left out of the provider still shows as an
-  action in the Shortcuts app, which is where Log Mood and Open Screen live.
+  ten, so a new phrase there has to replace one. The limit is on App Shortcuts, not on tools: what
+  Siri hears on iOS 27.3 is every `@AppIntent(.tool)`. An intent left out of the provider still shows
+  as an action in the Shortcuts app.
 - **A phrase with an entity in it learns the names it can say from the query's
   `suggestedEntities()`, and `updateAppShortcutParameters()` is how the app asks for them to be read
   again.** `writeWorkoutRoutineIndex` calls `DundundunShortcuts.updateAppShortcutParameters()`

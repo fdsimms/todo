@@ -124,6 +124,16 @@ export interface WidgetBridge {
    * for a drain that ran with nobody there to hand them to. See tapsToRequeue.
    */
   requeueQuietTaps: (jsonString: string) => Promise<boolean>;
+  /**
+   * Called when a Siri tool is waiting for an answer. These three are held by
+   * `runSiriWork` (backgroundRefresh.ts) past the moment it registers, so they
+   * still answer in demo mode, where nothing else here is reachable.
+   */
+  addSiriRequestListener?: (listener: () => void) => { remove(): void };
+  /** Takes what is waiting (`SiriRequest[]` as JSON). A taken request is this side's to answer. */
+  takeSiriRequests?: () => Promise<string>;
+  /** Hands back what Siri should say (`SiriReply` as JSON). False when Siri had stopped waiting. */
+  replyToSiri?: (id: string, jsonString: string) => Promise<boolean>;
 }
 
 export function widgetBridge(): WidgetBridge | null {

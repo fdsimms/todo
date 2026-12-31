@@ -4,6 +4,8 @@ import {
   cookSteps,
   cookTextMetrics,
   describeStepPosition,
+  hasMiseEnPlace,
+  moveCook,
   parseCookTextSize,
   stepsFromNotes,
 } from '../utils/cookMode';
@@ -332,6 +334,37 @@ describe('clampStepIndex', () => {
 
   it('leaves an index already in range alone', () => {
     expect(clampStepIndex(1, 3)).toBe(1);
+  });
+});
+
+describe('moveCook', () => {
+  const ctx = { stepCount: 3, hasMise: true };
+  const at = (rawIndex: number, finished = false) => ({ rawIndex, finished });
+
+  it('goes from the ingredients through the steps to the end, and back', () => {
+    expect(moveCook(at(-1), 'next', ctx)).toEqual(at(0));
+    expect(moveCook(at(0), 'next', ctx)).toEqual(at(1));
+    expect(moveCook(at(2), 'next', ctx)).toEqual(at(2, true));
+    expect(moveCook(at(2, true), 'back', ctx)).toEqual(at(2));
+    expect(moveCook(at(1), 'back', ctx)).toEqual(at(0));
+    expect(moveCook(at(0), 'back', ctx)).toEqual(at(-1));
+  });
+
+  it('stays where it is at either end', () => {
+    expect(moveCook(at(2, true), 'next', ctx)).toEqual(at(2, true));
+    expect(moveCook(at(-1), 'back', ctx)).toEqual(at(-1));
+    expect(moveCook(at(0), 'back', { ...ctx, hasMise: false })).toEqual(at(0));
+    expect(moveCook(at(0), 'next', { stepCount: 0, hasMise: true })).toEqual(at(0));
+  });
+
+  it('reads an index past a method that lost steps as its last one', () => {
+    expect(moveCook(at(7), 'next', ctx)).toEqual(at(2, true));
+    expect(moveCook(at(7), 'back', ctx)).toEqual(at(1));
+  });
+
+  it('has ingredients to go back to when there is anything to gather', () => {
+    expect(hasMiseEnPlace({ ingredients: 0, blanks: 0, ovenSetups: 0 })).toBe(false);
+    expect(hasMiseEnPlace({ ingredients: 0, blanks: 0, ovenSetups: 1 })).toBe(true);
   });
 });
 
