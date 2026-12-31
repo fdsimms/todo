@@ -333,6 +333,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/journalPhotos.ts` — JOURNAL_PHOTO_FOLDER, MAX_JOURNAL_PHOTOS, journalPhotoNamesInUse, droppedPhotos, unreferencedPhotos, journalPhotosOnDevice, deleteJournalPhotos, sweepJournalPhotos
 - `src/utils/journalTasks.ts` — ReminderKind, JOURNAL_LOG_TITLE, JOURNAL_SNIPPET_TITLE, DREAM_LOG_TITLE, journalLogTitle, JOURNAL_TASK_KIND, journalMicUrl, journalLogUrl, journalTaskSourceId, journalTaskDayKey
 - `src/utils/journalTimer.ts` — JOURNAL_TIMER_MINUTES, JOURNAL_TIMER_RANGE, DEFAULT_JOURNAL_TIMER_MINUTES, JOURNAL_TIMER_SETTING, parseJournalTimerMinutes, readJournalTimerMinutes, writeJournalTimerMinutes, journalTimerRemainingMs, journalTimerProgress, formatJournalTimerClock
+- `src/utils/keptCharge.ts` — keptChargeId, hasKeptCharge, keptChargeCoins
 - `src/utils/keyActions.ts` — registerEscapeHandler, runEscape, registerCommit, runCommit, ScreenKey, ScreenKeyHandlers, registerScreenKeys, runScreenKey
 - `src/utils/keyScanAlert.ts` — alertKeyScanResult
 - `src/utils/keyScanQueue.ts` — QueuedKeyScan, QUEUED_KEY_CODE_MAX_LENGTH, parseQueuedKeyScans, keyCodeToken
