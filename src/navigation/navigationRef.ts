@@ -152,9 +152,9 @@ export function resetToRecipes(): void {
 // Where `dundundun://foodlog[?add=1]` lands: the Today widget's food log
 // shortcut. `add=1` opens the add sheet on arrival, the way resetToMood's
 // `log=1` opens the mood sheet, with the screen's own stamped `openAdd`.
-export function resetToFoodLog(openAdd = false, handBack = false): void {
+export function resetToFoodLog(openAdd = false, handBack = false, addQuery?: string): void {
   const backTo = returnTabFor(handBack, 'FoodLog');
-  runWhenReady(() => navigateToTab('FoodLog', { ...(openAdd ? { openAdd: Date.now() } : {}), backTo }));
+  runWhenReady(() => navigateToTab('FoodLog', { ...(openAdd ? { openAdd: Date.now(), addQuery } : {}), backTo }));
 }
 
 // Where `dundundun://medications` lands: the Medications widget's own tap.

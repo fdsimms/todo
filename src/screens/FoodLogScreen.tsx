@@ -239,6 +239,8 @@ export function FoodLogScreen() {
     name: string;
     params?: {
       openAdd?: number;
+      /** With `openAdd`: what the add sheet opens searching for (a food row in search). */
+      addQuery?: string;
       /**
        * Jump straight to one entry — the meal plan's "View in Food Log"
        * action, pointing back at whichever row `matchMealPlanEntry` or
@@ -461,7 +463,9 @@ export function FoodLogScreen() {
   // it again rather than reading as no change.
   // Handled during render (useRouteArrival), not in an effect, so the sheet
   // opens with the navigation instead of a beat after the screen draws.
+  const [arrivedQuery, setArrivedQuery] = useState<string | undefined>(undefined);
   useRouteArrival(route.params?.openAdd, () => {
+    setArrivedQuery(route.params?.addQuery);
     setAddingSlot(guessedSlot);
     setAddOpen(true);
   });
@@ -1886,11 +1890,11 @@ export function FoodLogScreen() {
           visible={addOpen || reviewing !== null}
           slot={reviewing ? reviewing.slot : addingSlot}
           at={reviewingAt ?? loggingAt}
-          initialQuery={reviewing?.description}
+          initialQuery={reviewing?.description ?? arrivedQuery}
           mealPlanEntryId={reviewing?.mealPlanEntryId}
           reviewing={reviewing}
           allowBurst={reviewing === null}
-          onClose={() => { setAddOpen(false); setReviewing(null); }}
+          onClose={() => { setAddOpen(false); setReviewing(null); setArrivedQuery(undefined); }}
           canEstimate={estimateRoute !== 'unavailable'}
           onScan={scanShown ? code => { setScanCode(code ?? null); setScanOpen(true); } : undefined}
           onPhotographLabel={scanShown ? setLabel : undefined}
