@@ -1,4 +1,4 @@
-import { parseEventText } from '../utils/eventTextParse';
+import { isPastedEdit, parseEventText, readLabeledEvent } from '../utils/eventTextParse';
 
 // Fixed so a year-less date resolves against a known "today" rather than
 // against whenever the suite happens to run.
@@ -232,3 +232,90 @@ describe('parseEventText', () => {
     });
   });
 });
+
+describe('readLabeledEvent', () => {
+  // New Year's Eve, so a January date without a year is next year's.
+  const today = new Date(2026, 11, 31, 12);
+  const TICKET = [
+    'MOVIE:', 'Harbor Lights: Part Two',
+    'DATE:', 'Sun, Jan 10',
+    'TIME:', '6:15 pm',
+    'RATING:', 'PG 13',
+    'THEATER:', 'Marigold Cinema – Elm Park',
+    'ADDRESS:', '12 Elm Park West Springfield, IL 62701',
+  ].join('\n');
+  const EXPECTED = {
+    title: 'Harbor Lights: Part Two',
+    date: '2027-01-10',
+    time: '18:15',
+    location: 'Marigold Cinema – Elm Park, 12 Elm Park West Springfield, IL 62701',
+    notes: 'Rating: PG 13',
+  };
+
+  it('reads a ticket listing', () => {
+    expect(readLabeledEvent(TICKET, today)).toEqual({ event: EXPECTED, moreDatesFound: false });
+  });
+
+  it('reads it when the line breaks became spaces', () => {
+    expect(readLabeledEvent(TICKET.replace(/\n/g, ' '), today)?.event).toEqual(EXPECTED);
+  });
+
+  it('reads it with Windows line breaks and a blank line between fields', () => {
+    expect(readLabeledEvent(TICKET.replace(/\n/g, '\r\n\r\n'), today)?.event).toEqual(EXPECTED);
+  });
+
+  it('is what parseEventText returns for the same text', () => {
+    expect(parseEventText(TICKET, today).event).toEqual(EXPECTED);
+  });
+
+  it('leaves a page with no title label to the guess, which finds the loose title', () => {
+    const text = 'Dinner with Marisol\nWhen: Jan 3 at 7 PM\nWhere: The Rex';
+    expect(readLabeledEvent(text, today)).toBeNull();
+    expect(parseEventText(text, today).event?.title).toBe('Dinner with Marisol');
+  });
+
+  it('keeps a label word inside a title that has its own case', () => {
+    const line = 'MOVIE: The Truman Show: Anniversary DATE: Jan 3';
+    expect(readLabeledEvent(line, today)?.event?.title).toBe('The Truman Show: Anniversary');
+  });
+
+  it('puts what has no field of its own in the notes', () => {
+    const text = 'Your tickets\nMovie: Heat\nDate: Jan 3\nTime: TBD\nSeats: F4, F5\nPARKING: Lot B\nVenue: The Rex\nEnjoy the show';
+    expect(readLabeledEvent(text, today)?.event).toEqual({
+      title: 'Heat',
+      date: '2027-01-03',
+      time: null,
+      location: 'The Rex',
+      notes: 'Your tickets\nTime: TBD\nSeats: F4, F5\nParking: Lot B\nEnjoy the show',
+    });
+  });
+
+  it('keeps a second showing in the notes and says there is one', () => {
+    const read = readLabeledEvent('Movie: Heat\nDate: Jan 3\nMovie: Ran\nDate: Jan 4', today);
+    expect(read?.moreDatesFound).toBe(true);
+    expect(read?.event?.notes).toBe('Movie: Ran\nDate: Jan 4');
+  });
+
+  it.each([
+    'lunch with Sam fri 12p',
+    'Date: Jan 3',
+    'Movie: Heat\nTime: 7 pm',
+    'Movie: Heat\nDate: soon',
+    'Title: notes from Jan 3',
+  ])('leaves %j alone', text => {
+    expect(readLabeledEvent(text, today)).toBeNull();
+  });
+});
+
+describe('isPastedEdit', () => {
+  it('is true when a block arrives at once', () => {
+    expect(isPastedEdit('', 'MOVIE: Heat DATE: Jan 3')).toBe(true);
+    expect(isPastedEdit('an old title that was selected', 'MOVIE: Heat DATE: Jan 3')).toBe(true);
+  });
+
+  it('is false for a keystroke or an autocorrected word', () => {
+    expect(isPastedEdit('Movie: Heat Date: Jan', 'Movie: Heat Date: Jan 3')).toBe(false);
+    expect(isPastedEdit('Dinner at the resturant tonight', 'Dinner at the restaurant tonight')).toBe(false);
+  });
+});
+

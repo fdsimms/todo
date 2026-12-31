@@ -110,6 +110,8 @@ import { readSavedPlaces } from '../utils/savedPlaces';
 import { originCandidates } from '../utils/travelTasks';
 import { readQuickEventDefaults, writeQuickEventDefaults } from '../utils/quickEventDefaults';
 import { quickEventFromLine, quickEventSaveFields } from '../utils/quickEventSave';
+import { MAX_EVENT_TEXT_CHARS, readLabeledEvent } from '../utils/eventTextParse';
+import { eventImportQuickSeed } from '../utils/calendarEventImport';
 import { readEventMemory, recallEvent, rememberEvent, writeEventMemory } from '../utils/eventMemory';
 import { findSavedEvent, readSavedEvents, recordSavedEventUse, savedEventRecall, writeSavedEvents } from '../utils/savedEvents';
 import { useCalendarStore } from '../store/useCalendarStore';
@@ -2152,7 +2154,11 @@ export const QuickAddModal = React.memo(function QuickAddModal({
     // The same trailing clauses the event card reads. The calendar list is
     // read here, on Add, since the line is only resolved once.
     const calendars = (await getCalendarPermission()) === 'granted' ? await listWritableCalendars() : [];
-    const draft = parseQuickEvent(text, {
+    // A pasted ticket listing ("MOVIE: … DATE: …") brings its own fields.
+    const event = readLabeledEvent(text, getLogicalToday(dayResetTime))?.event;
+    const listing = event ? eventImportQuickSeed(event) : null;
+    const read = parseQuickEvent(listing?.title ?? text, {
+      plain: listing !== null,
       people,
       groups: groupTokens,
       nameOf: id => { const p = byId.get(id); return p ? displayNameOf(p) : null; },
@@ -2166,6 +2172,10 @@ export const QuickAddModal = React.memo(function QuickAddModal({
       availability: true,
       notes: true,
     });
+    const draft = listing?.start
+      ? { ...read, start: listing.start, timed: !listing.allDay, location: listing.location ?? null, notes: listing.notes }
+      // The field takes a whole listing on an event line, so the title's limit is applied here.
+      : { ...read, title: read.title.slice(0, TITLE_MAX_LENGTH) };
     const defaults = readQuickEventDefaults();
     const memory = readEventMemory();
     // Read once, here, rather than subscribed to: the line is only resolved on Add.
@@ -2175,7 +2185,7 @@ export const QuickAddModal = React.memo(function QuickAddModal({
     // is read here, so its calendar comes from the memory or the default.
     const savedBefore = readSavedEvents();
     const savedEvent = findSavedEvent(savedBefore, draft.title);
-    const input = quickEventFromLine(draft, {
+    const fromLine = quickEventFromLine(draft, {
       recalled: savedEvent ? savedEventRecall(savedEvent, [], remembered?.calendarId ?? null) : remembered,
       defaults,
       freeSlotFor: minutes => {
@@ -2185,6 +2195,10 @@ export const QuickAddModal = React.memo(function QuickAddModal({
         return firstFreeSlot(d, minutes, calendar.events, new Date());
       },
     });
+    // A listing with a date and no time is all day, as in the event card.
+    const input = listing?.allDay && listing.start
+      ? { ...fromLine, allDay: true, start: listing.start, end: listing.end ?? fromLine.end }
+      : fromLine;
     const saved = await useEventPeopleStore.getState().saveEvent(quickEventSaveFields(input), draft.personIds);
     if (!saved) {
       alertFailedWithSettings(
@@ -2778,7 +2792,8 @@ export const QuickAddModal = React.memo(function QuickAddModal({
                 onChangeText={setTitle}
                 onSubmitEditing={handleTitleSubmit}
                 returnKeyType="done"
-                maxLength={TITLE_MAX_LENGTH}
+                // An "event:" line can have a whole ticket listing pasted onto it.
+                maxLength={eventText !== null ? MAX_EVENT_TEXT_CHARS : TITLE_MAX_LENGTH}
                 // iOS's own inline predictive-text completion draws its candidate
                 // directly into the field, on top of (and misaligned with) the
                 // schedule-phrase overlay above — it reads as our highlight

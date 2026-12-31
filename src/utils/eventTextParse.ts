@@ -165,6 +165,11 @@ function findDates(text: string): DateParts[] {
     .filter(p => p.month >= 1 && p.month <= 12 && p.day >= 1 && p.day <= 31);
 }
 
+/** Whether the text writes out a date ("Jan 8", "8 January", "1/8/2027"), not a weekday or "tomorrow". */
+export function hasWrittenDate(text: string): boolean {
+  return findDates(text).length > 0;
+}
+
 /**
  * `YYYY-MM-DD` for a date that may not have stated its year.
  *
@@ -353,6 +358,158 @@ function findTitle(lines: string[], dateLines: Set<string>): string {
   return '';
 }
 
+/** What each label in a pasted listing says. A "note" is kept in the notes under its label. */
+const LISTING_LABELS: Record<string, 'title' | 'date' | 'time' | 'place' | 'note'> = {
+  movie: 'title', film: 'title', show: 'title', event: 'title', title: 'title',
+  date: 'date', when: 'date',
+  time: 'time', showtime: 'time', 'show time': 'time',
+  theater: 'place', theatre: 'place', cinema: 'place', venue: 'place',
+  location: 'place', where: 'place', address: 'place',
+  rating: 'note', rated: 'note', runtime: 'note', 'run time': 'note', format: 'note',
+  screen: 'note', auditorium: 'note', row: 'note', seat: 'note', seats: 'note', tickets: 'note',
+  order: 'note', 'order number': 'note', confirmation: 'note', 'confirmation number': 'note', phone: 'note',
+};
+
+// Longest first, so "show time:" isn't read as "show" followed by stray words.
+const LABEL_PATTERN = Object.keys(LISTING_LABELS).sort((a, b) => b.length - a.length).join('|');
+
+interface ListingLabel {
+  /** Where the label starts, and where its value does. */
+  start: number;
+  end: number;
+  name: string;
+}
+
+/**
+ * The "LABEL:" markers in a listing.
+ *
+ * With line breaks, a label starts its line, and an all-capitals one this
+ * doesn't know ("PARKING:") counts too, so it can't run into the value above
+ * it. Without them (a one-line field can turn a paste's breaks into spaces)
+ * only known labels are read, written in the same case as the first one, which
+ * keeps the colon in "ALIEN: ROMULUS" or "The Truman Show: Anniversary" in
+ * the title.
+ */
+function findListingLabels(text: string): ListingLabel[] {
+  const multiline = text.includes('\n');
+  const pattern = multiline
+    ? new RegExp(String.raw`^([ \t]*)((?:${LABEL_PATTERN})|[A-Za-z][A-Za-z #]{2,24})[ \t]*:`, 'gim')
+    : new RegExp(String.raw`(^|\s)(${LABEL_PATTERN})[ \t]*:`, 'gi');
+  const found: ListingLabel[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = pattern.exec(text)) !== null) {
+    const name = m[2];
+    if (multiline && !(name.toLowerCase() in LISTING_LABELS) && name !== name.toUpperCase()) continue;
+    found.push({ start: m.index + m[1].length, end: m.index + m[0].length, name });
+  }
+  if (multiline || found.length === 0) return found;
+  const first = found[0].name;
+  if (first === first.toUpperCase()) return found.filter(l => l.name === l.name.toUpperCase());
+  if (first[0] === first[0].toUpperCase()) return found.filter(l => l.name[0] === l.name[0].toUpperCase());
+  return found;
+}
+
+function noteFor(label: string, value: string): string {
+  return `${label.charAt(0).toUpperCase()}${label.slice(1).toLowerCase()}: ${value}`;
+}
+
+/**
+ * An event from a listing that labels its own fields, the shape a ticket or a
+ * showtime page copies as:
+ *
+ *     MOVIE: / DATE: / TIME: / RATING: / THEATER: / ADDRESS:
+ *
+ * Exact where `parseEventText` guesses, so it goes first there, and the event
+ * quick adds run it on a paste. Null unless the text names the event under a
+ * title label and has a readable date under a date label: a page labeling only
+ * "When:" and "Where:" usually has its title loose at the top, which the guess
+ * finds and this wouldn't. Whatever has no field of its own goes to the notes,
+ * so nothing pasted is lost.
+ */
+export function readLabeledEvent(text: string, now: Date): ParsedEventText | null {
+  const trimmed = text.replace(/\r\n?|\u2028/g, '\n').trim().slice(0, MAX_EVENT_TEXT_CHARS);
+  const labels = findListingLabels(trimmed);
+  if (labels.length === 0) return null;
+
+  const notes: string[] = [];
+  const preamble = trimmed.slice(0, labels[0].start).trim();
+  if (preamble) notes.push(preamble);
+
+  let title = '';
+  let time: string | null = null;
+  let date: string | null = null;
+  let dateText = '';
+  const place: string[] = [];
+  const dates = new Set<string>();
+
+  labels.forEach((label, i) => {
+    const lines = trimmed
+      .slice(label.end, labels[i + 1]?.start ?? trimmed.length)
+      .split('\n')
+      .map(line => line.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+    const [first, ...rest] = lines;
+    const field = LISTING_LABELS[label.name.toLowerCase()] ?? 'note';
+    if (field === 'place') {
+      // A street and a city line belong to the address; anything after them doesn't.
+      let taken = 0;
+      while (taken < rest.length && scoreAddressLine(rest[taken]) >= ADDRESS_SCORE) taken += 1;
+      place.push(first, ...rest.slice(0, taken));
+      notes.push(...rest.slice(taken));
+      return;
+    }
+    if (field === 'title' && !title) {
+      title = first.slice(0, TITLE_MAX_LENGTH);
+      notes.push(...rest);
+      return;
+    }
+    if (field === 'date') {
+      const found = findDates(first).map(p => resolveDate(p, now)).find((d): d is string => d !== null);
+      if (found) dates.add(found);
+      if (found && !date) {
+        date = found;
+        dateText = first;
+        notes.push(...rest);
+        return;
+      }
+    }
+    if (field === 'time' && !time) {
+      time = findFirstTime(first);
+      if (time) {
+        notes.push(...rest);
+        return;
+      }
+    }
+    notes.push(noteFor(label.name, first), ...rest);
+  });
+
+  if (!date || !title) return null;
+  return {
+    event: {
+      title,
+      date,
+      time: time ?? findFirstTime(dateText),
+      location: place.join(', '),
+      notes: notes.join('\n'),
+    },
+    moreDatesFound: dates.size > 1,
+  };
+}
+
+/** Text arriving this many characters at once was pasted or dictated, not typed. */
+const PASTE_MIN_CHARS = 20;
+
+/** Whether an edit to a field put in a block of text at once. */
+export function isPastedEdit(before: string, after: string): boolean {
+  const shorter = Math.min(before.length, after.length);
+  let head = 0;
+  while (head < shorter && before[head] === after[head]) head += 1;
+  let tail = 0;
+  while (tail < shorter - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail += 1;
+  return after.length - head - tail >= PASTE_MIN_CHARS;
+}
+
 /**
  * Reads one event out of pasted text. `now` decides the year for a date that
  * didn't state one — pass `getLogicalToday(dayResetTime)`, never a bare
@@ -361,6 +518,9 @@ function findTitle(lines: string[], dateLines: Set<string>): string {
 export function parseEventText(text: string, now: Date): ParsedEventText {
   const trimmed = text.trim().slice(0, MAX_EVENT_TEXT_CHARS);
   if (!trimmed) return { event: null, moreDatesFound: false };
+
+  const labeled = readLabeledEvent(trimmed, now);
+  if (labeled) return labeled;
 
   const lines = trimmed
     .replace(/\r\n?/g, '\n')
