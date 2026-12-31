@@ -41,7 +41,9 @@ The native rules (which target an intent compiles into, the `.tool` macro, App S
    written again.
 
 Adding something to say is a kind in `siriRequests.ts`, an answer in `siriRun.ts`, its words in
-`siriAnswers.ts`, and an intent with `@AppIntent(.tool)`.
+`siriAnswers.ts`, an intent with `@AppIntent(.tool)`, and an example in `src/utils/siriPhrases.ts`, which
+is what Settings lists under "Everything you can say" (`SiriPhrasesSheet.tsx`). `siriPhrases.test.ts`
+fails on an intent with no example.
 
 ## What was decided
 

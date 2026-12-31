@@ -617,6 +617,9 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'siriMarkUsedUp', groupId: 'capture', label: 'Mark something used up', section: 'Siri shortcuts',
     keywords: ['siri', 'voice', 'hey siri', 'shortcut', 'shortcuts', 'action button', 'say',
       'gone bad', 'finished', 'spoiled', 'pantry', 'groceries'], kitchen: true },
+  { id: 'siriPhrases', groupId: 'capture', label: 'Everything you can say', section: 'Siri shortcuts',
+    keywords: ['siri', 'voice', 'hey siri', 'phrases', 'commands', 'ask', 'check off', 'speak', 'apple intelligence',
+      'hands free', 'help'] },
 
   // Calendar (iOS). "Google" earns a keyword on every row: it's what people
   // will search for, and it appears in none of the labels — the app reads

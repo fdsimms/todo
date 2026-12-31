@@ -685,6 +685,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/simpleTaskForm.ts` — SIMPLE_QUICK_ADD_CHIPS, isSimpleChip
 - `src/utils/siriAnswers.ts` — quoted, settleName, readSpokenWhen, WHEN_EXAMPLES, unreadableWhen, addedTask, nextTaskAnswer, needsAppAnswer, checkedOff, loggedUnits, +38 more
 - `src/utils/siriNames.ts` — nameWords, NamedRow, NameMatch, matchNames, SiriOption, optionsFor
+- `src/utils/siriPhrases.ts` — SiriAreas, SiriPhrase, SiriPhraseSection, siriPhraseSections, siriPhrasesSummary
 - `src/utils/siriRequests.ts` — SiriCapture, SiriDay, CookMove, SiriRequest, SiriRequestKind, SiriReply, SIRI_MAX_OPTIONS, SIRI_MAX_UNITS, parseSiriRequests
 - `src/utils/siriRun.ts` — answerSiri
 - `src/utils/sleepLog.ts` — SleepEpisode, SleepSegment, SleepStages, SLEEP_STAGE_ORDER, SLEEP_STAGE_LABEL, parseSleepEpisodes, SleepNight, sleepNights, sleepReadings, nightsInWindow, +19 more
