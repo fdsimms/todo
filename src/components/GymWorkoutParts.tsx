@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { InlineAction } from './InlineAction';
 import { TextField } from './TextField';
+import { WorkoutNote } from './WorkoutNote';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
 import { rowMeta } from '../theme/textStyles';
@@ -90,20 +91,8 @@ export function GymUnavailableBanner({ gymName, candidateName, candidateIsAltern
 
 /** The note kept for this exercise at this gym, as a line under the exercise's name. A tap edits it. */
 export function GymNote({ gymName, note, onPress }: { gymName: string; note: string; onPress: () => void }) {
-  const colors = useColors();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
   if (!note) return null;
-  return (
-    <TouchableOpacity
-      style={styles.noteLine}
-      onPress={onPress}
-      activeOpacity={interaction.activeOpacity}
-      accessibilityRole="button"
-      accessibilityLabel={`Edit the note at ${gymName}: ${note}`}
-    >
-      <Text style={styles.noteText}><Text style={styles.noteLead}>{`At ${gymName}: `}</Text>{note}</Text>
-    </TouchableOpacity>
-  );
+  return <WorkoutNote label={`At ${gymName}`} text={note} onPress={onPress} accessibilityLabel={`Edit the note at ${gymName}: ${note}`} />;
 }
 
 /** That note being written. The page owns the draft, the way it does the exercise's own note. */
@@ -147,9 +136,6 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   candidate: { color: colors.text, fontSize: font.md, fontWeight: fontWeight.semibold, marginTop: spacing.xs },
   candidateDetail: { color: colors.textSecondary, fontWeight: fontWeight.regular },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.smd, justifyContent: 'flex-end' },
-  noteLine: { marginTop: spacing.xsm },
-  noteText: { ...rowMeta(colors) },
-  noteLead: { color: colors.text, fontWeight: fontWeight.semibold },
   // The label clears the chips above it; the field sits directly under its label.
   noteFieldLabel: { marginTop: spacing.md, marginBottom: spacing.xsm },
   noteInput: {
