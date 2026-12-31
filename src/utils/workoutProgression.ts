@@ -136,6 +136,23 @@ export function hasRepTarget(item: Pick<WorkoutRoutineItem, 'targets'> | null): 
   return workingTargets(item).some(t => t.repsMin !== null || t.repsMax !== null);
 }
 
+/**
+ * The item with a rep range written into its working sets, for one that names
+ * no reps (`hasRepTarget`); its own reps are never replaced. An item with no
+ * working set gets `sets` of them, since a suggestion lays out one set per
+ * working target and a single one would cut the exercise to one set.
+ */
+export function withRepTarget(
+  item: WorkoutRoutineItem, range: { repsMin: number; repsMax: number }, sets: number,
+): WorkoutRoutineItem {
+  if (hasRepTarget(item)) return item;
+  if (workingTargets(item).length === 0) {
+    const added = Array.from({ length: Math.max(1, sets) }, (): RoutineSetTarget => ({ kind: 'working', ...range }));
+    return { ...item, targets: [...item.targets, ...added] };
+  }
+  return { ...item, targets: item.targets.map(t => (t.kind === 'warmup' ? t : { ...t, ...range })) };
+}
+
 // ==== loads the person can make ====
 
 /** What rounding a weight needs to know about the exercise and the gym. */
