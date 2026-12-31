@@ -616,10 +616,20 @@ export function BarcodeScanSheet({ visible, onClose, onApply, context, onPhotogr
         const record = await lookupGtin(gtin);
         if (!openings.isCurrent(opening)) return;
         const known = record ? null : remembered();
+        // Retry can answer for a row the person has named since it failed, and
+        // their name stays.
+        const answer = (patch: Partial<ScanRow>) =>
+          setRows(current =>
+            current.map(r =>
+              r.key !== key
+                ? r
+                : { ...r, ...patch, ...(r.nameTyped ? { name: r.name, included: r.included } : null) }
+            )
+          );
         if (record) {
           const catalogNames = useGroceryStore.getState().items.map(i => i.name);
           const fromCategory = itemTypeFromCategory(record.category);
-          patchRow(key, {
+          answer({
             ...scannedItemFor(record),
             hasNutrition: !!record.nutrition,
             scanPanel: record.nutrition,
@@ -648,16 +658,28 @@ export function BarcodeScanSheet({ visible, onClose, onApply, context, onPhotogr
             });
           }
         } else if (known) {
-          patchRow(key, { pending: false, name: known.name, included: CONTEXT_COPY[context].startsChecked, error: null });
+          answer({ pending: false, name: known.name, included: CONTEXT_COPY[context].startsChecked, error: null });
         } else {
-          patchRow(key, { pending: false });
+          patchRow(key, { pending: false, error: null });
           setOpenKey(key);
         }
       } catch (e) {
         if (!openings.isCurrent(opening)) return;
         const known = remembered();
-        if (known) patchRow(key, { pending: false, name: known.name, included: CONTEXT_COPY[context].startsChecked, error: null });
-        else {
+        if (known) {
+          setRows(current =>
+            current.map(r =>
+              r.key === key
+                ? {
+                    ...r,
+                    pending: false,
+                    error: null,
+                    ...(r.nameTyped ? null : { name: known.name, included: CONTEXT_COPY[context].startsChecked }),
+                  }
+                : r
+            )
+          );
+        } else {
           patchRow(key, { pending: false, error: describeLookupError(e) });
           setOpenKey(key);
         }
@@ -670,11 +692,13 @@ export function BarcodeScanSheet({ visible, onClose, onApply, context, onPhotogr
    * Retry on a row whose lookup failed (no signal, a timeout, a bad minute at
    * the service). A miss the databases confirmed is a different state and is
    * not offered this: `lookupGtin` caches it, so asking again would only repeat it.
+   *
+   * The row stays open and keeps its error while it asks, with Retry spinning.
+   * Closing it brought the camera back for as long as the lookup took.
    */
   const retryLookup = useCallback(
     (key: string, gtin: string) => {
-      setOpenKey(current => (current === key ? null : current));
-      patchRow(key, { pending: true, error: null });
+      patchRow(key, { pending: true });
       void runLookup(key, gtin);
     },
     [patchRow, runLookup]
@@ -1114,7 +1138,8 @@ export function BarcodeScanSheet({ visible, onClose, onApply, context, onPhotogr
   // ==== the camera strip and cancel ====
   // An open editor is a form too: the 200pt camera over it left a few rows of
   // it between the camera and the bottom bar, so it folds the same way.
-  const editing = openKey !== null && rows.some(r => r.key === openKey && !r.pending);
+  // A row is only open while pending during a Retry, and it stays a form then.
+  const editing = openKey !== null && rows.some(r => r.key === openKey);
 
   const camera = () => {
     if (keyboardUp || editing) {
@@ -1312,7 +1337,7 @@ export function BarcodeScanSheet({ visible, onClose, onApply, context, onPhotogr
                   ? describeScanPanel(row.scanPanel ?? (rowItem ? nutritionFor(rowItem, lookupBox) : null))
                     ?? ['No nutrition facts stated']
                   : null;
-                const open = openKey === row.key && !row.pending;
+                const open = openKey === row.key;
                 const toggleOpen = () => setOpenKey(current => (current === row.key ? null : row.key));
                 const subject = shownName.trim() || row.label || 'this scan';
 
@@ -1477,6 +1502,7 @@ export function BarcodeScanSheet({ visible, onClose, onApply, context, onPhotogr
                               label="Retry"
                               icon="refresh"
                               variant="neutral"
+                              busy={row.pending}
                               onPress={() => retryLookup(row.key, row.gtin as string)}
                               accessibilityLabel={`Retry the barcode lookup for ${subject}`}
                               style={styles.confirmPill}
