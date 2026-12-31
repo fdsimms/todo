@@ -25,8 +25,11 @@ import { currentTabName, navigateToTab } from '../navigation/navigationRef';
  * and the overlay talk through `useTabHubMenuStore`.
  */
 
-/** Long enough that a plain tap or a slow tap never opens it. */
-const LONG_PRESS_MS = 350;
+/**
+ * Shorter than `interaction.delayLongPress`: the card is a way to move around,
+ * and 350 felt slow to the owner. Still longer than a plain tap.
+ */
+const LONG_PRESS_MS = 250;
 
 /** The menu rules the tab buttons read, supplied once by the navigator that draws them. */
 const HubMenuOptionsContext = createContext<NavMenuOptions | null>(null);
