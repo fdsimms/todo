@@ -13,6 +13,7 @@ import { HeaderField } from './HeaderField';
 import { PressableScale } from './PressableScale';
 import { PointerView } from './PointerView';
 import { BeatIcon } from './BeatIcon';
+import { ToTodayIcon } from './ToTodayIcon';
 import { AnimatedNumber } from './AnimatedNumber';
 import { BackChip } from './BackChip';
 import { GhostText, Skeleton } from './Skeleton';
@@ -186,6 +187,8 @@ function Header({ title, subtitle, subtitleGhost, overline, actions, beforeActio
               {action.active && <View style={[styles.iconPlate, { backgroundColor: tintColor }]} />}
               {action.loading ? (
                 <ActivityIndicator size="small" color={iconColor} />
+              ) : action.icon === 'toToday' ? (
+                <ToTodayIcon size={iconSize.lg - 1} color={iconColor} />
               ) : (
                 <BeatIcon name={action.icon} size={iconSize.lg - 1} color={iconColor} solid={action.active} />
               )}
