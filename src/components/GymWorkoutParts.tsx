@@ -6,7 +6,6 @@ import { TextField } from './TextField';
 import { WorkoutNote } from './WorkoutNote';
 import { useColors } from '../theme/ThemeContext';
 import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors } from '../theme';
-import { rowMeta } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { FieldLabel } from './FieldLabel';
 
