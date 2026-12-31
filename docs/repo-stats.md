@@ -12,7 +12,7 @@ them source rather than tests. The ten biggest source files:
 `components/TaskEditor.tsx` (9.7k), `components/TaskItem.tsx` (7.9k),
 `store/useSettingsStore.ts` (7.7k), `utils/demoSeed.ts` (7.1k),
 `screens/TodayScreen.tsx` (6.8k), `store/useGroceryStore.ts` (6.0k),
-`mcp/src/server.ts` (5.6k).
+`mcp/src/server.ts` (5.7k).
 
 Grep for the symbol and read the surrounding range; reading any of them end to end costs more
 context than the rest of the task will. `docs/module-map.md` says which file owns what.

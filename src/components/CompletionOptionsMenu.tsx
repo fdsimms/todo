@@ -5,6 +5,7 @@ import { CardSheet, useCardSheet, type CardAnchor } from './CardSheet';
 import { useColors } from '../theme/ThemeContext';
 import { spacing, font, fontWeight, interaction, border, iconSize, lineHeight, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
+import { formatCoins } from '../utils/rewards';
 
 interface Props {
   visible: boolean;
@@ -22,6 +23,10 @@ interface Props {
   skipRemoves: boolean;
   /** Records a miss. Moves to the next date when the task repeats, otherwise closes it. */
   onMiss?: () => void;
+  /** Takes coins and leaves the task open. Passed only with `keepCoins`. */
+  onKeepCharge?: () => void;
+  /** What that costs, named in the row. */
+  keepCoins?: number | null;
   /** Completes the task as usual but writes no dose or meal to the logs. Omitted when ticking it would log nothing. */
   onCompleteWithoutLogging?: () => void;
   /** Completes this chain step and every one after it. Omitted on the last step. */
@@ -72,7 +77,7 @@ const SEP = border.sm;
  * that doesn't repeat has no next date to skip to, so it gets Mark missed
  * (which closes it) and the third; a follow-up task also gets Skip.
  */
-export function CompletionOptionsMenu({ visible, anchor, nextDateLabel, onSkip, onSkipChain, missMovesToStep, skipRemoves, onMiss, onCompleteWithoutLogging, onCompleteChain, chainStepsAfter, onSomeoneElse, takeOffCount, onTakeOff, onNextStep, onPrevStep, onEndChain, onDuplicate, onDiscuss, onClose }: Props) {
+export function CompletionOptionsMenu({ visible, anchor, nextDateLabel, onSkip, onSkipChain, missMovesToStep, skipRemoves, onMiss, onKeepCharge, keepCoins, onCompleteWithoutLogging, onCompleteChain, chainStepsAfter, onSomeoneElse, takeOffCount, onTakeOff, onNextStep, onPrevStep, onEndChain, onDuplicate, onDiscuss, onClose }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const card = useCardSheet();
@@ -100,6 +105,9 @@ export function CompletionOptionsMenu({ visible, anchor, nextDateLabel, onSkip, 
   }
   if (onSkipChain) {
     rows.push({ key: 'skipChain', icon: 'play-skip-forward-outline', label: 'Skip entire chain', detail: `Moves to ${moveTarget} and starts the chain over. Nothing is recorded.`, feedback: haptics.tap, onPress: onSkipChain });
+  }
+  if (onKeepCharge && keepCoins) {
+    rows.push({ key: 'keep', icon: 'alert-circle-outline', label: 'Didn’t do it, keep it', detail: `Costs ${formatCoins(keepCoins)}. It stays on your list.`, feedback: haptics.impactMedium, onPress: onKeepCharge, miss: true });
   }
   if (onMiss) {
     rows.push({ key: 'miss', icon: 'close-circle-outline', label: 'Mark missed', detail: missDetail, feedback: haptics.impactMedium, onPress: onMiss, miss: true });

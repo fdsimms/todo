@@ -2479,6 +2479,12 @@ export interface Replica {
    * the spend as `claim` (`unclaimReward` takes it back); one it doesn't is
    * charged the reward's price down to zero.
    */
+  /**
+   * "Didn't do it, keep it": `useTaskStore.keepAndCharge`. Takes coins for today
+   * and leaves the task open. `undoKeepUndone` returns today's.
+   */
+  keepUndone(id: string): { task: Task; coins: number };
+  undoKeepUndone(id: string): { task: Task; coins: number };
   logSlip(id: string): { task: Task; claim: CoinEntry | null };
   undoSlip(id: string): Task;
   /**
@@ -2822,6 +2828,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
   const { generateId } = require('../../src/utils/id') as IdModule;
   const { reopenedTask, reopenBlockedByLater } = require('../../src/utils/taskReopen') as typeof import('../../src/utils/taskReopen');
   const completionCoins = require('../../src/utils/completionCoins') as typeof import('../../src/utils/completionCoins');
+  const keptCharge = require('../../src/utils/keptCharge') as typeof import('../../src/utils/keptCharge');
   const projectBonus = require('../../src/utils/projectBonus') as typeof import('../../src/utils/projectBonus');
   const supplyLib = require('../../src/utils/supply') as typeof import('../../src/utils/supply');
   const reachOut = require('../../src/utils/reachOutTasks') as typeof import('../../src/utils/reachOutTasks');
@@ -9800,6 +9807,32 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       if (!task) throw new Error(missingTask(id));
       if (!rewards.isBountyLive(task)) throw new Error('That task has no live bounty to withdraw.');
       return setBountyPushes(task, rewards.BOUNTY_WITHDRAWN);
+    },
+
+    keepUndone(id) {
+      const task = tasks().find(t => t.id === id);
+      if (!task) throw new Error(missingTask(id));
+      const settings = useSettingsStore.getState();
+      if (!settings.rewardsEnabled) throw new Error('Coins and rewards are turned off, so there is nothing to take.');
+      const moment = new Date();
+      const coins = keptCharge.keptChargeCoins(task, useRewardStore.getState().entries, prevId => tasks().find(t => t.id === prevId),
+        moment, settings.dayResetTime, listItemFinder(useTaskGroupStore.getState().groups, projects())(task));
+      if (coins === null) throw new Error("Coins can't be taken for that task today: it may be finished, not due yet, a list item, a habit to avoid, or already charged today.");
+      const at = moment.toISOString();
+      useRewardStore.getState().recordKept(keptCharge.keptChargeId(id, moment, settings.dayResetTime), id, coins, visibility.displayTitleFor(task), at, at);
+      refresh();
+      return { task, coins };
+    },
+
+    undoKeepUndone(id) {
+      const task = tasks().find(t => t.id === id);
+      if (!task) throw new Error(missingTask(id));
+      const entryId = keptCharge.keptChargeId(id, new Date(), useSettingsStore.getState().dayResetTime);
+      const entry = useRewardStore.getState().entries.find(e => e.id === entryId);
+      if (!entry) throw new Error('No coins were taken to keep that task today, so there is nothing to undo.');
+      useRewardStore.getState().takeBackKept(entryId);
+      refresh();
+      return { task, coins: entry.amount };
     },
 
     logSlip(id): { task: Task; claim: CoinEntry | null } {

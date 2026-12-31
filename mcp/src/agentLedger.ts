@@ -792,6 +792,18 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
       return result;
     },
 
+    keepUndone(id) {
+      const result = replica.keepUndone(id);
+      log({ action: 'edited', subject: 'task', title: result.task.title, taskId: id, note: `Take ${result.coins} coins for not doing "${result.task.title}", which stays open` });
+      return result;
+    },
+
+    undoKeepUndone(id) {
+      const result = replica.undoKeepUndone(id);
+      log({ action: 'edited', subject: 'task', title: result.task.title, taskId: id, note: `Return the ${result.coins} coins taken for not doing "${result.task.title}"` });
+      return result;
+    },
+
     logSlip(id) {
       const result = replica.logSlip(id);
       const { task, claim } = result;
