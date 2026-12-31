@@ -165,6 +165,11 @@ function findDates(text: string): DateParts[] {
     .filter(p => p.month >= 1 && p.month <= 12 && p.day >= 1 && p.day <= 31);
 }
 
+/** Whether the text writes out a date ("Jan 8", "8 January", "1/8/2027"), not a weekday or "tomorrow". */
+export function hasWrittenDate(text: string): boolean {
+  return findDates(text).length > 0;
+}
+
 /**
  * `YYYY-MM-DD` for a date that may not have stated its year.
  *

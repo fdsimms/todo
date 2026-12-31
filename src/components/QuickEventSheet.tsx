@@ -35,7 +35,9 @@ import { HelpText } from './HelpText';
 import { NameSheet, type NameRequest } from './NameSheet';
 import { TravelAddressSheet } from './TravelAddressSheet';
 import { isPastedEdit, MAX_EVENT_TEXT_CHARS, readLabeledEvent } from '../utils/eventTextParse';
-import { eventImportQuickSeed } from '../utils/calendarEventImport';
+import { looksLikeEventBlock, pastedEventFill, type PastedEventFill } from '../utils/pastedEvent';
+import { usePastedEventRead } from '../hooks/usePastedEventRead';
+import { PastedEventStatus } from './PastedEventStatus';
 import { saveOriginAsPlace } from '../utils/travelAddress';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useColors, useTheme } from '../theme/ThemeContext';
@@ -496,6 +498,54 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     // Focus waits for SheetModal's onShow, for the reason QuickAddModal gives.
   }, [visible]);
 
+  // ==== a pasted block ====
+  // A ticket, showtime or confirmation pasted into a new event's line fills the
+  // card instead of sitting in the title. A labeled one is read here; with the
+  // import feature on, an unlabeled one goes to Claude (`usePastedEventRead`).
+  // What a read can overwrite, as it was when the text was pasted.
+  type BeforePaste = { startOverride: Date | null; allDay: boolean; durationPick: number | null; location: string };
+  const fillFromPaste = (fill: PastedEventFill, before: BeforePaste) => {
+    haptics.success();
+    animateLayout();
+    setPastedTitle(fill.title);
+    setText(fill.title);
+    titleCaret.moveCaret(fill.title);
+    // A field changed while Claude was reading keeps what was picked.
+    if (startOverride === before.startOverride && allDay === before.allDay) {
+      setStartOverride(fill.start);
+      setAllDay(fill.allDay);
+      setAllDayDays(fill.allDayDays);
+    }
+    if (fill.durationMinutes !== null && durationPick === before.durationPick) setDurationPick(fill.durationMinutes);
+    if (fill.location && location === before.location) {
+      setLocation(fill.location);
+      setSavedConfirmedKey(null);
+    }
+    const { notes } = fill;
+    if (notes) setNotesOrLink(prev => [prev.trim(), notes].filter(Boolean).join('\n'));
+  };
+  const pasted = usePastedEventRead(visible, text, fillFromPaste);
+  const reading = pasted.status?.phase === 'reading';
+  const changeLine = (value: string) => {
+    if (!isEditing && isPastedEdit(text, value)) {
+      const before = { startOverride, allDay, durationPick, location };
+      const event = readLabeledEvent(value, getLogicalToday(dayResetTime))?.event;
+      const fill = event ? pastedEventFill(event) : null;
+      if (fill) {
+        fillFromPaste(fill, before);
+        return;
+      }
+      if (pasted.available && looksLikeEventBlock(value)) {
+        const held = value.slice(0, TITLE_MAX_LENGTH);
+        setPastedTitle(held);
+        setText(held);
+        void pasted.read(value, before);
+        return;
+      }
+    }
+    setText(value);
+  };
+
   // ==== parsing the typed line ====
   const draft = useMemo(() => {
     const byId = new Map(people.map(p => [p.id, p]));
@@ -726,7 +776,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   );
   const isBusy = effectiveAvailability === 'busy';
   const alertSet = effectiveAlert !== null;
-  const canAdd = draft.title.trim().length > 0 && startChosen && !busy && (!isEditing || original !== null);
+  const canAdd = draft.title.trim().length > 0 && startChosen && !busy && !reading && (!isEditing || original !== null);
 
   // ==== place suggestions ====
   const { results: placeResults, searching: placesSearching } = usePlaceSuggestions(placeQuery, visible && wantsPlaces);
@@ -756,7 +806,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   // no longer offers it. Read fresh, not from state, so a sync that landed
   // while the card was open isn't written back over.
   const favoriteTitle = draft.title.trim();
-  const canFavorite = !isEditing && favoriteTitle !== '';
+  const canFavorite = !isEditing && !reading && favoriteTitle !== '';
   const isFavorite = savedEventMatch !== null;
   const cardFields: SavedEventFields = {
     location: effectiveLocation,
@@ -871,33 +921,6 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   };
 
   // ==== applying what was read ====
-  // A ticket or showtime listing pasted into a new event's line ("MOVIE: …
-  // DATE: …") fills the card instead of sitting in the title.
-  const changeLine = (value: string) => {
-    if (!isEditing && isPastedEdit(text, value)) {
-      const event = readLabeledEvent(value, getLogicalToday(dayResetTime))?.event;
-      const listing = event ? eventImportQuickSeed(event) : null;
-      if (listing?.start) {
-        haptics.success();
-        animateLayout();
-        const title = listing.title ?? '';
-        setPastedTitle(title);
-        setText(title);
-        titleCaret.moveCaret(title);
-        setStartOverride(listing.start);
-        setAllDay(listing.allDay === true);
-        setAllDayDays(1);
-        const { location: place, notes } = listing;
-        if (place) {
-          setLocation(place);
-          setSavedConfirmedKey(null);
-        }
-        if (notes) setNotesOrLink(prev => [prev.trim(), notes].filter(Boolean).join('\n'));
-        return;
-      }
-    }
-    setText(value);
-  };
   // The field takes a whole listing, so the title's own limit is applied here.
   // After the render rather than in `changeLine`: trimming there would set the
   // same text again, which draws nothing and leaves the field holding more.
@@ -1017,6 +1040,8 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
 
   // ==== the exit: write the event ====
   const next = async () => {
+    // The line is still the pasted text until the read fills the card.
+    if (reading) return;
     // Return on a titled event with no start asks for the start rather than doing nothing.
     if (!startChosen && !isEditing && draft.title.trim().length > 0 && !busy) {
       haptics.tap();
@@ -1254,7 +1279,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
   const travelRowsLocked = !showTravelChips;
   const closeKeyboardOrAskStart = () => {
     // Return on a titled event with no start asks for the start rather than doing nothing.
-    if (!startChosen && !isEditing && draft.title.trim().length > 0) {
+    if (!startChosen && !isEditing && !reading && draft.title.trim().length > 0) {
       haptics.tap();
       Keyboard.dismiss();
       setPickerVisible(true);
@@ -1458,7 +1483,7 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
     confirmDiscard(dismiss, { changed: changedSlots(STAGED_LABELS, baseline.current, stagedSignature) });
   };
 
-  const canSubmit = draft.title.trim().length > 0 && (!isEditing || original !== null);
+  const canSubmit = draft.title.trim().length > 0 && !reading && (!isEditing || original !== null);
 
   // ==== render. Everything below is JSX ====
   return (
@@ -1539,6 +1564,8 @@ export function QuickEventSheet({ visible, onClose, seed, editing, onSaved, onDe
             )}
           </View>
         </View>
+
+        <PastedEventStatus status={pasted.status} onRetry={pasted.retry} />
 
         {activeMatch && (
           <Animated.View

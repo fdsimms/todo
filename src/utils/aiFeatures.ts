@@ -162,7 +162,7 @@ export const AI_FEATURES: AiFeatureMeta[] = [
   {
     id: 'calendarImport',
     label: 'Import event from photo or text',
-    hint: 'Reads a title, date, time, and location out of a pasted confirmation or a photo of one',
+    hint: 'Reads a title, date, time, and location out of a pasted confirmation or a photo of one, including one pasted into a new event',
     simple: true,
   },
   {

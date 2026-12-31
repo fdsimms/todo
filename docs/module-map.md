@@ -219,7 +219,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/eventTail.ts` — MIN_TAIL_HEIGHT, MAX_TAIL_TITLE_LINES, tailLimitMinutes, tailHeightFor
 - `src/utils/eventTaskLinks.ts` — EventTaskLink, EventTaskLinks, eventTaskKey, tasksForEvent, withEventTasks, rekeyEventTasks, EVENT_TASK_LINK_GRACE_DAYS, pruneStaleEventTaskLinks, parseEventTaskLinks, MovedEvent, +8 more
 - `src/utils/eventTasks.ts` — EVENT_RULE_TITLE_MAX_LENGTH, EVENT_MATCH_MAX_LENGTH, EVENT_MATCH_MIN_LENGTH, EVENT_RULE_MAX_MATCHES, EVENT_LEAD_DAYS_MAX, FOLLOW_UP_LOOKBACK_DAYS, FOLLOW_UP_AHEAD_DAYS, defaultEventRules, parseEventRules, ruleMatchesTitle, +28 more
-- `src/utils/eventTextParse.ts` — MAX_EVENT_TEXT_CHARS, ParsedEventText, readLabeledEvent, isPastedEdit, parseEventText
+- `src/utils/eventTextParse.ts` — MAX_EVENT_TEXT_CHARS, ParsedEventText, hasWrittenDate, readLabeledEvent, isPastedEdit, parseEventText
 - `src/utils/exerciseCatalog.ts` — CatalogExercise, namesOf, buildCatalog, activeExercises, catalogExercise, exerciseName, ExerciseFilters, ExerciseSearchResult, searchExercises, muscleFilterOptions, +2 more
 - `src/utils/exerciseChart.ts` — ChartInput, ChartPoint, CHART_GAP_DAYS, daysBetween, chartPoints, chartSegments, recordIndexes, ChartDomain, chartDomain, domainFraction, +3 more
 - `src/utils/exerciseDayNote.ts` — exerciseDayNote, exerciseDayNotePatches
@@ -468,6 +468,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/parseNaturalDate.ts` — WEEKDAYS, MONTHS, ClockTime, strip, extractTime, extractDayPart, clockBesideDayPart, dayPartBesideClock, DatePart, NUMBER_WORDS, +5 more
 - `src/utils/parseTaskInput.ts` — withTrailingSpace, ParsedSchedule, ParsedTaskInput, segmentForHour, dueAt, parseFromCompletionSuffix, parseTaskInput, ParsedLink, parseLinkInput, ParsedPhone, +55 more
 - `src/utils/pastWorkout.ts` — PastSetText, PastExerciseDraft, PAST_WORKOUT_DEFAULT_MINUTES, PAST_WORKOUT_MIN_MINUTES, PAST_WORKOUT_MAX_MINUTES, PastWorkoutProblem, nextSetText, newSupersetKey, withoutPastExercise, joinPastSuperset, +5 more
+- `src/utils/pastedEvent.ts` — looksLikeEventBlock, PastedEventFill, pastedEventFill, PastedReadOutcome, pastedReadOutcome
 - `src/utils/pastedLines.ts` — cleanPastedLines
 - `src/utils/patchNotes.ts` — PatchNote
 - `src/utils/penaltyShield.ts` — penaltyCutoffAt, PenaltyCharge, penaltyChargeFor, slipUndoLabel, penaltyChipLabel, slipPenaltyUntil, extendShieldUntil, penaltyCreditFor, uncreditShieldUntil, creditShieldUntil, +1 more
@@ -1050,6 +1051,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/hooks/usePageCache.ts` — usePageCache, useKept
 - `src/hooks/usePageScrolls.ts` — PageScroll, PageScrollProps, usePageScrolls
 - `src/hooks/usePantryCatalog.ts` — usePantryCatalog
+- `src/hooks/usePastedEventRead.ts` — PastedReadStatus, usePastedEventRead
 - `src/hooks/usePendingEdits.ts` — PendingEdits, usePendingEdits, useRegisterPendingEdit
 - `src/hooks/usePillRowReveal.ts` — usePillRowReveal
 - `src/hooks/usePlaceGateRefresh.ts` — usePlaceGateRefresh
