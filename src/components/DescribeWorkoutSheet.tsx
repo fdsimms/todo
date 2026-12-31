@@ -43,7 +43,8 @@ import { font, fontWeight, iconSize, interaction, radius, spacing, type Colors }
 import { sheetHead } from '../theme/textStyles';
 import { haptics } from '../utils/haptics';
 import { confirmDiscard } from '../utils/confirmDiscard';
-import { buildCatalog, catalogExercise } from '../utils/exerciseCatalog';
+import { activeExercises, buildCatalog, catalogExercise } from '../utils/exerciseCatalog';
+import { equipmentAvailable } from '../utils/gyms';
 import { mostUsedExerciseIds } from '../utils/exerciseUsage';
 import { getLogicalToday, dayKeyOf } from '../utils/dateUtils';
 import { isAutoMatch, matchExerciseName, suggestedExercises, type ImportedSession, type NameResolution } from '../utils/workoutCsv';
@@ -57,6 +58,7 @@ import {
   type RoutineDraft,
   type WorkoutDraft,
 } from '../utils/workoutDraft';
+import type { Gym } from '../types';
 import { describeAIError, draftWorkoutFromText } from '../services/aiSuggestions';
 import { BUTTON_LABEL } from '../copy/shared';
 
@@ -76,7 +78,14 @@ interface Props {
    * `RoutineDraft` for the caller to add (to the session as sets to do, or to
    * the end of the editor's list) and to close this sheet.
    */
-  into?: { target: 'workout' | 'routine'; onAdd: (draft: RoutineDraft) => void; /** Exercise ids already there, told to the model so it doesn't repeat them. */ have: readonly string[] };
+  into?: {
+    target: 'workout' | 'routine';
+    onAdd: (draft: RoutineDraft) => void;
+    /** Exercise ids already there, told to the model so it doesn't repeat them. */
+    have: readonly string[];
+    /** Where the workout is being done, so nothing it can't do is picked. Null for a routine. */
+    gym: Pick<Gym, 'equipment'> | null;
+  };
 }
 
 const INTO_COPY = {
@@ -224,8 +233,11 @@ export function DescribeWorkoutSheet({ visible, mode, onClose, onRoutine, onWork
     setError(null);
     haptics.tap();
     try {
+      const offered = activeExercises(exercises);
       const d = await draftWorkoutFromText(asked, mode, {
-        exerciseNames: exercises.filter(e => !e.archived).map(e => e.name),
+        exerciseNames: offered.map(e => e.name),
+        unavailable: offered.filter(e => !equipmentAvailable(into?.gym, e.equipment)).map(e => e.name),
+        restSeconds: useSettingsStore.getState().defaultRestSeconds,
         unit,
         today: dayKeyOf(getLogicalToday()),
         alreadyIn: into?.have.map(exerciseLabel),
@@ -337,7 +349,9 @@ export function DescribeWorkoutSheet({ visible, mode, onClose, onRoutine, onWork
             </PressableScale>
             {/* A consequence to read before tapping, so a plain Text: Hide help text must not remove it. */}
             <Text style={styles.note}>
-              {`Sent to Claude along with your exercise names, routines and recent workouts. Nothing is ${into ? 'added' : 'saved'} until you check it.`}
+              {`Sent to Claude along with your exercise names, routines and recent workouts. ${into?.target === 'workout'
+                ? 'You can remove any exercise it adds.'
+                : `Nothing is ${into ? 'added' : 'saved'} until you check it.`}`}
             </Text>
           </ScrollView>
         ) : (

@@ -2020,6 +2020,7 @@ export function WorkoutModeScreen() {
         visible={repRangeFor !== null && session !== null}
         scheme={repRangeFor?.scheme ?? 'double'}
         initial={(repRangeFor && session?.repTargetOverrides?.[repRangeFor.exerciseId]) || REP_RANGE_DEFAULT}
+        workoutOnly={!!session && !!repRangeFor && progressionHome(session, useWorkoutStore.getState().routines, useWorkoutStore.getState().routineVersions, repRangeFor.exerciseId) === 'workout'}
         onUse={(scheme, range) => { if (repRangeFor) chooseProgression(repRangeFor.exerciseId, scheme, range); }}
         onClose={() => setRepRangeFor(null)}
       />
@@ -2038,7 +2039,7 @@ export function WorkoutModeScreen() {
         visible={describing}
         onClose={() => setDescribing(false)}
         mode="routine"
-        into={{ target: 'workout', onAdd: addDescribed, have: [...new Set(sets.map(s => s.exerciseId))] }}
+        into={{ target: 'workout', onAdd: addDescribed, have: [...new Set(sets.map(s => s.exerciseId))], gym }}
       />
       <GymsSheet
         visible={gymPickerOpen}

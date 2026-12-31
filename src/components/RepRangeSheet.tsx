@@ -23,6 +23,8 @@ interface Props {
   scheme: 'double' | 'linear';
   /** Where the steppers start each time the card opens: the range kept for the exercise, else the default. */
   initial: { repsMin: number; repsMax: number };
+  /** True when the choice can't be saved to a routine (`progressionHome`), which the card says. */
+  workoutOnly: boolean;
   /** Takes the choice and the range. The card closes after it. */
   onUse: (scheme: ProgressionScheme, range: { repsMin: number; repsMax: number }) => void;
   onClose: () => void;
@@ -30,10 +32,10 @@ interface Props {
 
 /**
  * The rep target a Rep range or Linear choice needs, asked for in workout mode
- * when the exercise has none (no routine, or an exercise added mid-workout).
- * It is kept on the workout alone (`WorkoutSession.repTargetOverrides`).
+ * when the exercise has none. It is saved with the scheme: to the routine, or
+ * on the workout alone (`WorkoutSession.repTargetOverrides`).
  */
-export function RepRangeSheet({ visible, scheme, initial, onUse, onClose }: Props) {
+export function RepRangeSheet({ visible, scheme, initial, workoutOnly, onUse, onClose }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const card = useCardSheet();
@@ -92,7 +94,7 @@ export function RepRangeSheet({ visible, scheme, initial, onUse, onClose }: Prop
             />
           </View>
         )}
-        <HelpText style={styles.note}>Used for this workout only.</HelpText>
+        {workoutOnly && <HelpText style={styles.note}>Used for this workout only.</HelpText>}
         <View style={styles.actions}>
           <InlineAction
             label={`Use ${label}`}

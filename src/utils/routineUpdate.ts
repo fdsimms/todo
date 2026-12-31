@@ -3,6 +3,7 @@ import type { WeightUnit } from './weightLog';
 import { PROGRESSION_LABELS, normalizeSupersets, withAlternate, withProgression } from './workoutRoutine';
 import { formatRestSeconds, formatWeightWithUnit } from './workoutData';
 import { sessionExercises, setFieldsFor } from './workoutSession';
+import { hasRepTarget, withRepTarget } from './workoutProgression';
 
 /**
  * What a finished workout changed from the routine it was started from, as a
@@ -26,15 +27,17 @@ export type RoutineChange =
   | { kind: 'reps'; id: string; exerciseId: string; from: RepRange; to: RepRange }
   | { kind: 'sets'; id: string; exerciseId: string; from: number; to: number; added: RoutineSetTarget[] }
   | { kind: 'rest'; id: string; exerciseId: string; from: number; to: number }
-  | { kind: 'progression'; id: string; exerciseId: string; from: ProgressionScheme | null; to: ProgressionScheme }
-  | { kind: 'swap'; id: string; fromExerciseId: string; toExerciseId: string; targets: RoutineSetTarget[] }
+  /** `repRange` is one the workout gave an item that names no reps, written with the scheme into `sets` working sets. */
+  | { kind: 'progression'; id: string; exerciseId: string; from: ProgressionScheme | null; to: ProgressionScheme; repRange?: WorkoutRepRange; sets?: number }
+  /** A swap or an add takes the scheme the workout chose for the incoming exercise (`scheme`). */
+  | { kind: 'swap'; id: string; fromExerciseId: string; toExerciseId: string; targets: RoutineSetTarget[]; scheme?: ProgressionScheme }
   /**
    * The other way to take a swap: keep the routine's exercise and name the one
    * done instead as its alternate (`WorkoutRoutineItem.alternateId`). It is
    * offered beside every swap and is mutually exclusive with it (`rivalOf`).
    */
   | { kind: 'alternate'; id: string; exerciseId: string; alternateId: string }
-  | { kind: 'add'; id: string; exerciseId: string; afterExerciseId: string | null; targets: RoutineSetTarget[] }
+  | { kind: 'add'; id: string; exerciseId: string; afterExerciseId: string | null; targets: RoutineSetTarget[]; scheme?: ProgressionScheme }
   | { kind: 'remove'; id: string; exerciseId: string }
   | { kind: 'order'; id: string; exerciseIds: string[] };
 
@@ -50,6 +53,8 @@ export function rivalOf(change: Pick<RoutineChange, 'kind' | 'id'>): string | nu
 }
 
 export interface RepRange { min: number; max: number }
+
+type WorkoutRepRange = { repsMin: number; repsMax: number };
 
 export interface RoutineDiffInput {
   items: readonly WorkoutRoutineItem[];
@@ -68,8 +73,8 @@ export interface RoutineDiffInput {
   defaultRestSeconds?: number;
   /** Schemes the person set on exercises in this workout alone (`WorkoutSession.progressionOverrides`). */
   progressionOverrides?: Readonly<Record<string, ProgressionScheme>> | null;
-  /** Rep ranges the workout gave exercises (`WorkoutSession.repTargetOverrides`). A scheme that reads one is left out: the routine would take the scheme without its target. */
-  repTargetOverrides?: Readonly<Record<string, unknown>> | null;
+  /** Rep ranges the workout gave exercises (`WorkoutSession.repTargetOverrides`), offered along with the scheme that reads them. */
+  repTargetOverrides?: Readonly<Record<string, WorkoutRepRange>> | null;
 }
 
 const isWork = (kind: string) => kind !== 'warmup';
@@ -95,6 +100,18 @@ export function routineChanges(input: RoutineDiffInput): RoutineChange[] {
   const inSession = new Set(session.map(e => e.exerciseId));
   const out: RoutineChange[] = [];
 
+  // An exercise the routine lacks brings the workout's own choices with it:
+  // the scheme, and the rep range in place of the reps each set happened to reach.
+  const incoming = (e: (typeof session)[number]) => {
+    const scheme = input.progressionOverrides?.[e.exerciseId];
+    const range = input.repTargetOverrides?.[e.exerciseId];
+    const done = e.sets.map(targetFromSet);
+    return {
+      targets: range ? done.map(t => (isWork(t.kind) ? { ...t, ...range } : t)) : done,
+      ...(scheme ? { scheme } : {}),
+    };
+  };
+
   // Swaps, adds and removes: an exercise the workout has that the routine
   // lacks takes the place of the one the routine has that the workout lacks
   // when they sit in the same slot, which is where a swap leaves it.
@@ -108,13 +125,13 @@ export function routineChanges(input: RoutineDiffInput): RoutineChange[] {
       swapped.add(e.exerciseId);
       // The routine's own alternate is the plan working, not a change to offer back.
       if (slot.alternateId === e.exerciseId) return;
-      out.push({ kind: 'swap', id: `swap:${slot.exerciseId}`, fromExerciseId: slot.exerciseId, toExerciseId: e.exerciseId, targets: e.sets.map(targetFromSet) });
+      out.push({ kind: 'swap', id: `swap:${slot.exerciseId}`, fromExerciseId: slot.exerciseId, toExerciseId: e.exerciseId, ...incoming(e) });
       out.push({ kind: 'alternate', id: `alternate:${slot.exerciseId}`, exerciseId: slot.exerciseId, alternateId: e.exerciseId });
     }
   });
   session.forEach((e, j) => {
     if (inRoutine.has(e.exerciseId) || swapped.has(e.exerciseId)) return;
-    out.push({ kind: 'add', id: `add:${e.exerciseId}`, exerciseId: e.exerciseId, afterExerciseId: session[j - 1]?.exerciseId ?? null, targets: e.sets.map(targetFromSet) });
+    out.push({ kind: 'add', id: `add:${e.exerciseId}`, exerciseId: e.exerciseId, afterExerciseId: session[j - 1]?.exerciseId ?? null, ...incoming(e) });
   });
   for (const item of items) {
     if (!inSession.has(item.exerciseId) && !usedItems.has(item.exerciseId)) {
@@ -199,9 +216,15 @@ export function routineChanges(input: RoutineDiffInput): RoutineChange[] {
   // workout did and the routine has an item for. One the routine already has says nothing.
   for (const item of items) {
     const to = input.progressionOverrides?.[item.exerciseId];
-    if (to === undefined || !inSession.has(item.exerciseId) || input.repTargetOverrides?.[item.exerciseId] !== undefined) continue;
+    const ex = session.find(e => e.exerciseId === item.exerciseId);
+    if (to === undefined || !ex) continue;
+    const range = hasRepTarget(item) ? undefined : input.repTargetOverrides?.[item.exerciseId];
     const from = item.progression?.scheme ?? null;
-    if (to !== from) out.push({ kind: 'progression', id: `progression:${item.exerciseId}`, exerciseId: item.exerciseId, from, to });
+    if (to === from && !range) continue;
+    out.push({
+      kind: 'progression', id: `progression:${item.exerciseId}`, exerciseId: item.exerciseId, from, to,
+      ...(range ? { repRange: range, sets: ex.sets.filter(s => isWork(s.kind)).length } : {}),
+    });
   }
 
   // Order: one change for the whole running order of what both have.
@@ -227,11 +250,14 @@ export function applyRoutineChanges(
   for (const c of [...changes].sort((a, b) => rank[a.kind] - rank[b.kind])) {
     switch (c.kind) {
       case 'swap':
-        edit(c.fromExerciseId, i => ({
-          ...i,
-          exerciseId: c.toExerciseId,
-          targets: i.warmupRamp ? c.targets.filter(t => isWork(t.kind)) : c.targets,
-        }));
+        edit(c.fromExerciseId, i => {
+          const swappedIn = {
+            ...i,
+            exerciseId: c.toExerciseId,
+            targets: i.warmupRamp ? c.targets.filter(t => isWork(t.kind)) : c.targets,
+          };
+          return c.scheme ? withProgression(swappedIn, c.scheme) : swappedIn;
+        });
         break;
       case 'alternate':
         edit(c.exerciseId, i => withAlternate(i, c.alternateId));
@@ -274,10 +300,13 @@ export function applyRoutineChanges(
         edit(c.exerciseId, i => ({ ...i, restSeconds: c.to }));
         break;
       case 'progression':
-        edit(c.exerciseId, i => withProgression(i, c.to));
+        edit(c.exerciseId, i => {
+          const chosen = withProgression(i, c.to);
+          return c.repRange ? withRepTarget(chosen, c.repRange, Math.min(c.sets ?? 1, maxSets)) : chosen;
+        });
         break;
       case 'add': {
-        const item: WorkoutRoutineItem = { exerciseId: c.exerciseId, supersetKey: null, restSeconds: null, progression: null, targets: c.targets };
+        const item: WorkoutRoutineItem = { exerciseId: c.exerciseId, supersetKey: null, restSeconds: null, progression: c.scheme ? { scheme: c.scheme, incrementKg: null } : null, targets: c.targets };
         const at = c.afterExerciseId === null ? 0 : next.findIndex(i => i.exerciseId === c.afterExerciseId) + 1;
         next = at === 0 && c.afterExerciseId !== null ? [...next, item] : [...next.slice(0, at), item, ...next.slice(at)];
         break;
@@ -306,6 +335,7 @@ export function applyRoutineChanges(
 const reps = (r: RepRange) => (r.min === r.max ? `${r.min}` : `${r.min}–${r.max}`);
 const restWords = (seconds: number) => (seconds === 0 ? 'no rest' : formatRestSeconds(seconds));
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const progressionWords = (scheme: ProgressionScheme | undefined) => (scheme ? ` Progression: ${PROGRESSION_LABELS[scheme]}.` : '');
 
 /** A change as a row of the "Update routine?" card: what it is, and what it goes from and to. */
 export function describeRoutineChange(
@@ -339,10 +369,10 @@ export function describeRoutineChange(
     case 'progression':
       return {
         title: `${nameOf(c.exerciseId)}: progression`,
-        detail: `From ${c.from ? PROGRESSION_LABELS[c.from] : 'none'} to ${PROGRESSION_LABELS[c.to]}.`,
+        detail: `From ${c.from ? PROGRESSION_LABELS[c.from] : 'none'} to ${PROGRESSION_LABELS[c.to]}${c.repRange ? ` with ${reps({ min: c.repRange.repsMin, max: c.repRange.repsMax })} reps` : ''}.`,
       };
     case 'swap':
-      return { title: `Swap ${nameOf(c.fromExerciseId)} for ${nameOf(c.toExerciseId)}`, detail: 'Same place in the routine.' };
+      return { title: `Swap ${nameOf(c.fromExerciseId)} for ${nameOf(c.toExerciseId)}`, detail: `Same place in the routine.${progressionWords(c.scheme)}` };
     case 'alternate':
       return {
         title: `Keep ${nameOf(c.exerciseId)}, save ${nameOf(c.alternateId)} as its alternate`,
@@ -355,7 +385,7 @@ export function describeRoutineChange(
       if (first?.repsMax) parts[0] += ` of ${first.repsMax}`;
       if (first?.weightKg) parts.push(`at ${formatWeightWithUnit(first.weightKg, unit)}`);
       const where = c.afterExerciseId ? `after ${nameOf(c.afterExerciseId)}` : 'first';
-      return { title: `Add ${nameOf(c.exerciseId)}`, detail: `${parts.join(' ')}, ${where}.` };
+      return { title: `Add ${nameOf(c.exerciseId)}`, detail: `${parts.join(' ')}, ${where}.${progressionWords(c.scheme)}` };
     }
     case 'remove':
       return { title: `Remove ${nameOf(c.exerciseId)}`, detail: 'No sets were logged for it this time.' };

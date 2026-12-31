@@ -3277,9 +3277,16 @@ export async function readLabelPhotoWithAi(image: RecipeImage): Promise<LabelRea
   return { servingText, servingGrams, columns };
 }
 
+/** Roughly how long one set takes before its rest, for fitting a described length. */
+const SECONDS_PER_SET = 40;
+
 export interface DraftWorkoutOptions {
-  /** The names in the person's exercise library, so a lift they named is answered with the library's own spelling. */
+  /** Every exercise on offer, built-in ones included (`activeExercises`): what a named lift is spelled from, and what Claude picks from when asked to. */
   exerciseNames: readonly string[];
+  /** The names among them the gym being trained at can't do, so none of them is picked. Empty with no gym. */
+  unavailable: readonly string[];
+  /** The person's default rest, which is what a described length ("20 minutes") is divided by. */
+  restSeconds: number;
   /** The unit a weight with none stated is in, said to the model so it doesn't guess from the numbers. */
   unit: 'kg' | 'lb';
   /** The logical day, for "yesterday" and "last Tuesday". Never the calendar date: the day starts at `dayResetTime`. */
@@ -3305,7 +3312,10 @@ const MAX_DRAFT_EXERCISE_NAMES = 1500;
  * The model answers with names, never ids: an id it invented would point at
  * nothing or at the wrong exercise, so `matchExerciseName` settles every name
  * afterward, in code. It is asked not to supply a number the description
- * didn't state, and the reader keeps nothing it can't range-check.
+ * didn't state, and the reader keeps nothing it can't range-check. A routine
+ * (and adding to a workout) may ask to be filled out ("and some other upper
+ * body stuff", "about 20 minutes"), and then it picks exercises and how many
+ * sets; a record of a workout that happened never does.
  */
 export async function draftWorkoutFromText(
   description: string,
@@ -3339,11 +3349,13 @@ export async function draftWorkoutFromText(
         ? 'You turn a description of a workout routine into a structured plan. It is a plan for later, so ignore any date.'
         : 'You turn a description of a workout somebody already did into a structured record of it.',
       'Write one entry in sets for every set, so "3x5" is three entries, and a warm-up the description names is its own entry with kind warmup.',
-      'Never supply a number the description did not state. Leave a weight, rep count, rest or RPE out rather than estimating it. The description gives the weights in ' + options.unit + ' unless it names the other.',
+      'Never supply a weight, rep count, rest or RPE the description did not state: leave it out rather than estimating it. The description gives the weights in ' + options.unit + ' unless it names the other.',
       'Name each exercise with the spelling in the library list when one clearly is that exercise ("DB incline press" is "Incline dumbbell press"). When none is, use the description\'s own words. Never make an exercise up, and never guess at a different lift to fit the list.',
       'The person may describe it by what they usually do ("my normal workout but only upper body", "push day without dips"). Read that against their routines and recent workouts, given after the description: pick the exercises that fit, and take their sets, reps and weights from there, written as the list writes them. Those numbers count as stated. Only when nothing there fits, return no exercises.',
       'Put anything in the description that is not a lift into notes, in the person\'s own words ("finish with abs", "felt strong"). Do not drop it and do not turn it into an exercise unless it names a lift with sets.',
       ...(mode === 'routine' ? [
+        'Usually the description is the whole workout and you add no exercise to it. When it asks you to fill it out ("and some other upper body stuff", "a couple more for legs", "a 20 minute workout", "a push day"), keep every exercise it names and choose the rest yourself, only from the library list, favoring ones in their routines and recent workouts. Never choose one listed as not possible at their gym. For an exercise you chose, and for a named one with no set count, write as many sets entries as fit, with reps and weight only where their routines or recent workouts show them.',
+        `When it gives a length, choose enough exercises and sets to fill it: a set and its rest take about ${SECONDS_PER_SET + options.restSeconds} seconds, so 10 minutes is about ${Math.max(1, Math.round(600 / (SECONDS_PER_SET + options.restSeconds)))} sets in all, counting the exercises it named.`,
         'restSeconds is the rest after each set of that exercise, only when the description gave one ("rest 2 min on the big lifts" applies to the big lifts it names). Set supersetWithPrevious when the description pairs an exercise with the one before it ("supersetted with"). Set warmupRamp only when it asks for a ramp or "work up to" without naming the warm-up sets. Set progression only when the description names a scheme: double progression is a rep range to top out then add weight, linear is adding weight every workout, percent is a percent of a max, rpe is going by how hard it felt.',
       ] : [
         `Today is ${options.today}. Give date as YYYY-MM-DD only when the description says when ("yesterday", "last Tuesday", "March 3"). Leave it out for today. Give time as HH:MM in 24-hour time only when stated. durationMinutes only when stated.`,
@@ -3392,6 +3404,7 @@ export async function draftWorkoutFromText(
         `Description:\n${asked}`,
         names.length > 0 ? `The person's exercise library:\n${names.join('; ')}` : '',
         options.alreadyIn && options.alreadyIn.length > 0 ? `Already in it:\n${options.alreadyIn.join('; ')}` : '',
+        mode === 'routine' && options.unavailable.length > 0 ? `Not possible at their gym:\n${options.unavailable.join('; ')}` : '',
         options.context.routines.length > 0 ? `Their routines:\n${options.context.routines.join('\n')}` : '',
         options.context.workouts.length > 0 ? `Their recent workouts, newest first:\n${options.context.workouts.join('\n')}` : '',
       ].filter(Boolean).join('\n\n'),

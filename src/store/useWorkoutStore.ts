@@ -77,6 +77,7 @@ import { libraryProgram } from '../utils/workoutProgramLibrary';
 import { groupNames, renamedRegistry, resolveGroupName } from '../utils/routineGroups';
 import { slotUpdates } from '../utils/projectOrder';
 import { withProgression } from '../utils/workoutRoutine';
+import { withRepTarget } from '../utils/workoutProgression';
 import {
   currentProgramVersion,
   currentRoutineVersion,
@@ -732,11 +733,10 @@ interface WorkoutStore {
    * suggestion still waits for a tap of Use).
    *
    * `repRange` is the rep target a Rep range or Linear choice reads for an
-   * exercise whose routine item has none. It is kept on the workout alone
-   * (`WorkoutSession.repTargetOverrides`), and so is the choice that goes
-   * with it, whatever `progressionHome` says: a routine given the scheme
-   * without the target would suggest nothing next time. Any other choice, or
-   * none, drops a range kept before.
+   * exercise whose routine item has none. It goes wherever the scheme goes:
+   * into the routine item's working sets (`withRepTarget`), or on the workout
+   * alone (`WorkoutSession.repTargetOverrides`). Any other choice, or none,
+   * drops a range kept on the workout.
    *
    * Refuses with `finished` for a workout already ended, and `notFound` for
    * one that is unknown.
@@ -2851,18 +2851,25 @@ export const useWorkoutStore = create<WorkoutStore>((set, get) => {
       if (session.endedAt !== null) return 'finished';
       const { [exerciseId]: _was, ...others } = session.progressionOverrides ?? {};
       const { [exerciseId]: _wasRange, ...otherRanges } = session.repTargetOverrides ?? {};
-      const ranges = scheme !== null && repRange ? { ...otherRanges, [exerciseId]: repRange } : otherRanges;
       const { progressionOverrides: _old, repTargetOverrides: _oldRanges, ...bare } = session;
-      const rest = Object.keys(ranges).length > 0 ? { ...bare, repTargetOverrides: ranges } : bare;
-      if (repRange || progressionHome(session, get().routines, get().routineVersions, exerciseId) === 'workout') {
+      const restWith = (ranges: NonNullable<typeof session.repTargetOverrides>) =>
+        (Object.keys(ranges).length > 0 ? { ...bare, repTargetOverrides: ranges } : bare);
+      if (progressionHome(session, get().routines, get().routineVersions, exerciseId) === 'workout') {
+        const rest = restWith(scheme !== null && repRange ? { ...otherRanges, [exerciseId]: repRange } : otherRanges);
         const next = scheme === null ? others : { ...others, [exerciseId]: scheme };
         putSession(Object.keys(next).length > 0 ? { ...rest, progressionOverrides: next } : rest);
         return true;
       }
       const routine = get().routines.find(r => r.id === session.routineId)!;
+      const rest = restWith(otherRanges);
+      const workSets = get().loadSets(sessionId).filter(s => s.exerciseId === exerciseId && s.kind !== 'warmup').length;
+      const chosen = (item: WorkoutRoutineItem) => {
+        const moved = withProgression(item, scheme);
+        return scheme !== null && repRange ? withRepTarget(moved, repRange, workSets) : moved;
+      };
       const saved = get().updateRoutine(
         routine.id,
-        { items: routine.items.map(i => (i.exerciseId === exerciseId ? withProgression(i, scheme) : i)) },
+        { items: routine.items.map(i => (i.exerciseId === exerciseId ? chosen(i) : i)) },
         { source: 'workout' },
       );
       if (typeof saved === 'string') return saved;
