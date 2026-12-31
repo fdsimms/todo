@@ -33,6 +33,7 @@ const COUNTERPARTS: Record<string, string[]> = {
   create_reward: ['update_reward', 'delete_reward'],
   create_unlock: ['update_unlock', 'delete_unlock'],
   log_slip: ['undo_slip'],
+  keep_undone_task: ['undo_keep_undone_task'],
   create_template: ['update_template', 'delete_template', 'reorder'],
   create_person: ['update_person', 'delete_person'],
   add_person_note: ['update_person_note', 'delete_person_note'],

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { hasKeptCharge } from '../utils/keptCharge';
 import type { CoinEntry, MealSlot, Reward, Task } from '../types';
 import {
   dbGetAllCoinEntries,
@@ -104,6 +105,10 @@ interface RewardStore {
    * occurrence and the tap number, so the tap that is undone names its entry.
    */
   /** One tap on a target paid `amount`, keyed by the tap's own row (`dbLogQuotaTap`). */
+  /** Writes one day's charge for keeping an undone task open (`keptCharge.ts`). */
+  recordKept: (id: string, taskId: string, amount: number, label: string, at: string, tappedAt: string) => void;
+  /** Takes that charge back. Not gated, for the reason `takeBackTask` gives. */
+  takeBackKept: (id: string) => void;
   recordTap: (taskId: string, tapId: string, amount: number, label: string) => void;
   /**
    * Undoing a tap: drop what `recordTap` wrote for it. `tapId` is the tap the
@@ -344,9 +349,22 @@ export const useRewardStore = create<RewardStore>((set, get) => {
 
     recordMiss(taskId, amount, label, at, tappedAt) {
       if (!enabled() || amount <= 0) return;
+      // The day was already paid for by keeping the task open, so closing it as missed costs nothing more.
+      if (hasKeptCharge(get().entries, taskId, new Date(at), useSettingsStore.getState().dayResetTime)) return;
       const entry = losing({ id: derivedId(spawnSeed.coinMiss(taskId)), kind: 'loss', amount, at, taskId, rewardId: null, label });
       write(entry);
       announce(entry, tappedAt);
+    },
+
+    recordKept(id, taskId, amount, label, at, tappedAt) {
+      if (!enabled() || amount <= 0) return;
+      const entry = losing({ id, kind: 'loss', amount, at, taskId, rewardId: null, label });
+      write(entry);
+      announce(entry, tappedAt);
+    },
+
+    takeBackKept(id) {
+      if (get().entries.some(e => e.id === id)) remove([id]);
     },
 
     recordTap(taskId, tapId, amount, label) {

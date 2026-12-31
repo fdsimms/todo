@@ -439,12 +439,15 @@ export interface MissedResult {
 export function markMissed(replica: Replica, id: string): MissedResult {
   const before = replica.taskById(id);
   const { rewardsEnabled } = replica.settings();
+  const net = () => replica.lib().rewards.netCoinsForTask(replica.rewardState().entries, id);
+  const netBefore = net();
   const result = replica.markMissed(id);
   const effects = ['The occurrence is recorded as missed, which is not a completion.'];
   if (before && before.streakCount > 0) effects.push(`Its streak of ${before.streakCount} was broken.`);
   if (result.nextTask) effects.push(`The next occurrence was created${result.nextTask.dueDate ? `, due ${replica.dayKeyOf(result.nextTask.dueDate)}` : ''}.`);
   if (rewardsEnabled) {
-    const cost = replica.lib().completionCoins.missCoinsFor(result.completed, prevId => replica.taskById(prevId));
+    // Read off the ledger: a day already paid by keep_undone_task costs nothing more.
+    const cost = netBefore - net();
     effects.push(`Rewards are on, so the miss costs ${cost} ${cost === 1 ? 'coin' : 'coins'}.`);
   }
   return {
@@ -452,6 +455,12 @@ export function markMissed(replica: Replica, id: string): MissedResult {
     effects,
     nextTask: result.nextTask ? serializeTasks(replica, [result.nextTask])[0] : null,
   };
+}
+
+/** Take coins for a task the person says they didn't do and leave it open, or return today's. */
+export function setKeptUndone(replica: Replica, id: string, kept: boolean): { task: SerializedTask; coinsTaken?: number; coinsReturned?: number } {
+  const { task, coins } = kept ? replica.keepUndone(id) : replica.undoKeepUndone(id);
+  return { task: serializeTasks(replica, [task])[0], ...(kept ? { coinsTaken: coins } : { coinsReturned: coins }) };
 }
 
 /**

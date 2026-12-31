@@ -26,7 +26,8 @@ import { CADENCE_UNIT_DAYS, CADENCE_UNIT_MAX, toCadenceParts } from './nudgeCade
  * - **Only what a person did moves it.** Completions passed `neutral` (the
  *   overshoot and interval sweeps), the quota rollover (which never reaches
  *   `completeTask`) and the expiry sweep earn and cost nothing. Losses come
- *   only from `markMissed` and `logSlip`, both of which are a person saying
+ *   only from `markMissed`, `logSlip` and `keepAndCharge` (keptCharge.ts),
+ *   each of which is a person saying
  *   so. The app never claims a miss on the user's behalf (see
  *   `sweepExpiredTasks`), so it doesn't charge for one either: a task left
  *   undone at the end of the day costs nothing until you say you missed it.

@@ -696,6 +696,7 @@ const TaskItemRow = React.memo(function TaskItem({
     setLastAction,
     markTaskSeen,
     markMissed,
+    keepAndCharge,
     completeChain,
     skipNextRecurrence,
     togglePin,
@@ -6292,6 +6293,8 @@ const TaskItemRow = React.memo(function TaskItem({
   const skipLandsOnIso = mountCompletionMenu && completionMenuRepeats
     ? skipLandsOn(task, useSettingsStore.getState().dayResetTime, { wholeChain: skipChainOffered })
     : null;
+  // Asked only once the hold menu has been opened, so rows don't each scan the coin ledger.
+  const keepCoins = mountCompletionMenu && canMiss ? useTaskStore.getState().keepChargeFor(task.id) : null;
   const completionActions = {
     nextDateLabel: skipLandsOnIso ? formatScheduledDate(skipLandsOnIso) : undefined,
     // Mid-chain, skipping one step is "Skip to the next step" unless each step has its own date.
@@ -6307,6 +6310,8 @@ const TaskItemRow = React.memo(function TaskItem({
       : undefined,
     missMovesToStep: chainStepsRemain && !stepsOnSchedule,
     onMiss: canMiss ? () => handleMiss() : undefined,
+    keepCoins,
+    onKeepCharge: keepCoins ? () => { keepAndCharge(task.id); afterCompletionMenuChoice(); } : undefined,
     onSomeoneElse: isAnsweredByRecord(task) ? undefined : handleSomeoneElse,
     // Offered only where the tick would log something, which the row's chips already say.
     onCompleteWithoutLogging: logChips.length > 0 && !isQuota && !isAnsweredByRecord(task)
@@ -6358,6 +6363,7 @@ const TaskItemRow = React.memo(function TaskItem({
           ...(completionActions.takeOffCount ? [pointerMenuItem('takeOff', 'Take One Off', 'minus.circle')] : []),
           ...(completionActions.onSkip ? [pointerMenuItem('skip', 'Skip This Time', 'forward.end')] : []),
           ...(completionActions.onSkipChain ? [pointerMenuItem('skipChain', 'Skip Entire Chain', 'forward.end')] : []),
+          ...(completionActions.onKeepCharge ? [pointerMenuItem('keep', 'Didn’t Do It, Keep It', 'exclamationmark.circle')] : []),
           ...(completionActions.onMiss ? [pointerMenuItem('miss', 'Mark Missed', 'xmark.circle')] : []),
           ...(completionActions.onCompleteWithoutLogging ? [pointerMenuItem('completeWithoutLogging', 'Complete Without Logging', 'checkmark.circle.badge.xmark')] : []),
           ...(completionActions.onCompleteChain ? [pointerMenuItem('completeChain', 'Complete Entire Chain', 'checkmark.circle.fill')] : []),
@@ -6393,6 +6399,7 @@ const TaskItemRow = React.memo(function TaskItem({
       case 'skip': completionActions.onSkip?.(); return;
       case 'skipChain': completionActions.onSkipChain?.(); return;
       case 'miss': completionActions.onMiss?.(); return;
+      case 'keep': completionActions.onKeepCharge?.(); return;
       case 'completeWithoutLogging': completionActions.onCompleteWithoutLogging?.(); return;
       case 'completeChain': completionActions.onCompleteChain?.(); return;
       case 'someoneElse': completionActions.onSomeoneElse?.(); return;

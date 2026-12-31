@@ -142,7 +142,7 @@ Coins move only when the person did the thing or said so. get_overview's feature
 
 - Completing a task earns them. Rate a task's difficulty with update_task; a trivial one earns none.
 - mark_done_by_other closes a task with no coins and no streak change, for something somebody else did.
-- mark_missed and log_slip cost coins and are only for something the person tells you happened. An overdue task costs nothing, and you never decide a miss for them.
+- mark_missed, keep_undone_task and log_slip cost coins and are only for something the person tells you happened. keep_undone_task leaves the task open; mark_missed closes the occurrence. An overdue task costs nothing, and you never decide a miss for them.
 - claim_reward spends coins they earned over days, so only on their say-so. While they save for a goal with a share set aside (get_rewards' savings), any other reward comes out of spending money, and taking some of the goal's savings needs their yes first (useSavings).
 - Unlocks open with a share of the day's work and cost nothing: never spend coins on one.
 - A task with a penalty in get_task blocks the person's apps if it is failed, and one with a bounty earns extra coins but loses value each time it is moved. Weigh that before deferring or marking such a task missed, and tell the person.

@@ -26,10 +26,15 @@ default (`rewardsEnabled`), switched on from the Rewards screen (its own menu ro
   otherwise it stays and reads ready (`Task.generatedReadyAt`, see `generated-tasks.md`) and their tick
   is what pays. `neutral` completions (the overshoot and interval sweeps), the quota
   rollover (which bypasses `completeTask`) and the expiry sweep earn and cost nothing. Losses come
-  from `markMissed` and `logSlip` only. The app never claims a miss on the user's behalf, so it
+  from `markMissed`, `logSlip` and `keepAndCharge` only. The app never claims a miss on the user's behalf, so it
   doesn't charge for one: a task left undone costs nothing until you say you missed it. **Don't add a
   charge to a sweep**; that is Habitica's daily damage, and it is exactly the claim
   `sweepExpiredTasks` refuses to make.
+- **"Didn't do it, keep it" charges and leaves the task open** (`keptCharge.ts`, the owner's choice,
+  31 December 2026, over charging automatically at day's end or making "Leave it" cost coins). Offered in
+  the Morning check-in and the checkbox hold menu, at most once per task per logical day, priced like a
+  miss and rising for days in a row. The entry's id is derived from the task and day, so marking that day
+  missed afterwards charges nothing more, and unticking the task later leaves it.
 - **Undo takes back exactly what the action wrote.** Unticking removes the completion's or miss's
   entry, undoing a slip removes that slip's entry, and an undone claim removes the spend. Unlike the
   penalty block (where `undoSlip` deliberately refunds nothing), none of this can be gamed, because

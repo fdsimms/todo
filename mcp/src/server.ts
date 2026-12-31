@@ -91,7 +91,7 @@ import {
 } from './taskFields';
 import type { DeliverableKind, ExerciseEquipment, ExerciseKind, MealSlot, MuscleGroup, SectionColor, TimeOfDay } from '../../src/types';
 import { assignToStack, createStack, deleteStack, listStacks, updateStack } from './stackTools';
-import { claimReward, createReward, createUnlock, deleteReward, deleteUnlock, getRewards, markMissed, setBounty, setRewardGoal, setSlip, setUnlockPlay, unclaimReward, updateReward, updateUnlock } from './rewardTools';
+import { claimReward, createReward, createUnlock, deleteReward, deleteUnlock, getRewards, markMissed, setBounty, setKeptUndone, setRewardGoal, setSlip, setUnlockPlay, unclaimReward, updateReward, updateUnlock } from './rewardTools';
 import { addProjectSteps, createProject, deleteProject, getProject, nextInProject, saveProjectAsTemplate, saveProjectCategory, startFreshProject, updateProject, type CreateProjectInput, type ProjectPlanStepInput } from './projectTools';
 import { addChoiceToList, addIngredientsToList, clearGroceryList, createGroceryList, deleteGroceryItem, deleteGroceryList, finishGroceryTrip, getGroceryItem, grocerySetup, importReceipt, markUnavailable, matchReceipt, catalogAudit, listBrands, mergeGroceryItems, mergeGroceryItemsMany, updateGroceryItems, renameBrand, renameBrands, renameGroceryList, resolveList, saveAisle, saveGroceryBox, saveStore, setNutritionPanels, setShoppingTrip, settleChoice, swapForSubstitute, updateGroceryItem, updateStore } from './groceryTools';
 import { PANTRY_FILTERS, addToPantry, answerPantryReview, getPantryItem, listPantry, logLeftover, pantryReview, deleteLeftover, splitLeftover, updateLeftover, updatePantryBox, updatePantryItem, useUpRecipes } from './pantryTools';
@@ -4532,6 +4532,32 @@ function registerWriteTools(
         return json(withLink(result, LINKS?.task(result.nextTask?.id ?? id)));
       } catch (e) {
         return json({ error: e instanceof Error ? e.message : 'Could not mark the task missed.' });
+      }
+    }
+  );
+
+  server.tool(
+    'keep_undone_task',
+    "Take coins for a task the person says they didn't do, and leave it open to do later, as \"Didn't do it, keep it\" does in the app. Only when they ask for that: an undone task costs nothing on its own, and mark_missed is for closing the occurrence instead. At most once per task per day, costing what a miss does and more for days in a row. Refused while rewards are off, and for a task not due yet. undo_keep_undone_task returns today's coins.",
+    { id: z.string().min(1) },
+    async ({ id }) => {
+      try {
+        return json(withLink(await withWrite(() => setKeptUndone(replica, id, true)), LINKS?.task(id)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not take the coins.' });
+      }
+    }
+  );
+
+  server.tool(
+    'undo_keep_undone_task',
+    "Return the coins keep_undone_task (or the app's \"Didn't do it, keep it\") took for a task today. Only today's can be returned.",
+    { id: z.string().min(1) },
+    async ({ id }) => {
+      try {
+        return json(withLink(await withWrite(() => setKeptUndone(replica, id, false)), LINKS?.task(id)));
+      } catch (e) {
+        return json({ error: e instanceof Error ? e.message : 'Could not return the coins.' });
       }
     }
   );

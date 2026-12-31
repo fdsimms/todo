@@ -14,10 +14,11 @@ import { SheetHeaderButton } from './SheetHeaderButton';
 import type { Task, TaskGroup } from '../types';
 import { hasMission } from '../utils/missions';
 import { useRewardStore } from '../store/useRewardStore';
-import { formatCoinChange, netCoinsForTask } from '../utils/rewards';
+import { formatCoinChange, formatCoins, netCoinsForTask } from '../utils/rewards';
 import { isAnsweredByRecord } from '../utils/recordTasks';
 import { BUTTON_LABEL } from '../copy/shared';
 import { CheckInChoice } from './CheckInChoice';
+import { PressableScale } from './PressableScale';
 import { withHeldRows, type HeldRow } from '../utils/heldRows';
 import { taskById } from '../utils/taskRows';
 import { skipLandsOn } from '../utils/taskSkip';
@@ -38,7 +39,7 @@ interface SheetGroup {
   tasks: Task[];
 }
 
-type AnswerKind = 'yes' | 'someoneElse' | 'skip' | 'missed' | 'leave';
+type AnswerKind = 'yes' | 'someoneElse' | 'skip' | 'missed' | 'kept' | 'leave';
 
 /** How long an answered row stays, showing what was tapped, before it moves. */
 const ANSWER_HOLD_MS = 500;
@@ -59,6 +60,8 @@ interface Answer {
   coins: number;
   /** A skip rewrites the whole row, so taking it back puts this copy back. Unused by the other three. */
   before: Task | null;
+  /** The charge a kept answer wrote, so Undo can take it back. */
+  entryId?: string;
 }
 
 /** The section a task sits under in the list and in the review: its stack, else its category. */
@@ -76,6 +79,7 @@ const ANSWER_DISPLAY: Record<AnswerKind, { label: string; icon: React.ComponentP
   someoneElse: { label: 'Someone else did it', icon: 'people-outline' },
   skip: { label: 'Skipped', icon: 'play-skip-forward-outline' },
   missed: { label: 'Missed', icon: 'close' },
+  kept: { label: 'Didn’t do it, kept', icon: 'close' },
   leave: { label: 'Left it', icon: 'remove-outline' },
 };
 
@@ -98,6 +102,9 @@ const ANSWER_DISPLAY: Record<AnswerKind, { label: string; icon: React.ComponentP
  * Answered card until the sheet closes. The sheet opens once a day, so a task
  * left here is asked about again at the next check-in.
  *
+ * "Didn't do it, keep it" takes coins and leaves the task open (keptCharge.ts).
+ * It is shown only when rewards are on and the task can be charged for that day.
+ *
  * A tap is written at once, but the row stays for ANSWER_HOLD_MS with the
  * tapped button filled, then moves. Without that the next row, with the same
  * buttons, slid into its place and the tap looked like it had done nothing.
@@ -115,6 +122,12 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const completeTask = useTaskStore(s => s.completeTask);
   const markMissed = useTaskStore(s => s.markMissed);
+  const keepAndCharge = useTaskStore(s => s.keepAndCharge);
+  const keepChargeFor = useTaskStore(s => s.keepChargeFor);
+  // Both re-render the offer: turning rewards on, or a charge synced in.
+  useSettingsStore(s => s.rewardsEnabled);
+  useRewardStore(s => s.entries);
+  const takeBackKept = useRewardStore(s => s.takeBackKept);
   const skipNextRecurrence = useTaskStore(s => s.skipNextRecurrence);
   const uncompleteTask = useTaskStore(s => s.uncompleteTask);
   const updateTask = useTaskStore(s => s.updateTask);
@@ -146,10 +159,10 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
     return netCoinsForTask(useRewardStore.getState().entries, task.id) - before;
   };
 
-  const record = (task: Task, kind: AnswerKind, coins = 0, before: Task | null = null) => {
+  const record = (task: Task, kind: AnswerKind, coins = 0, before: Task | null = null, entryId?: string) => {
     setAnswers(prev => [
       ...prev.filter(a => a.taskId !== task.id),
-      { taskId: task.id, title: task.title, kind, coins, before },
+      { taskId: task.id, title: task.title, kind, coins, before, entryId },
     ]);
   };
 
@@ -161,6 +174,9 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
   const undoAnswer = (answer: Answer) => {
     haptics.tap();
     if (answer.kind === 'leave') {
+      animateLayout();
+    } else if (answer.kind === 'kept') {
+      if (answer.entryId) takeBackKept(answer.entryId);
       animateLayout();
     } else if (answer.kind === 'skip') {
       if (!answer.before) return;
@@ -175,8 +191,8 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
     setAnswers(prev => prev.filter(a => a.taskId !== answer.taskId));
   };
 
-  const leftIds = useMemo(() => new Set(answers.filter(a => a.kind === 'leave').map(a => a.taskId)), [answers]);
-  // A left task is still in `tasks` (nothing was written), so it is filtered out
+  const leftIds = useMemo(() => new Set(answers.filter(a => a.kind === 'leave' || a.kind === 'kept').map(a => a.taskId)), [answers]);
+  // A left or kept task is still in `tasks` (it wasn't closed), so it is filtered out
   // here rather than by the store dropping it.
   const openTasks = useMemo(() => tasks.filter(t => !leftIds.has(t.id)), [tasks, leftIds]);
   const shownTasks = useMemo(() => withHeldRows(openTasks, held), [openTasks, held]);
@@ -198,11 +214,16 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
   const showAnswered = answered.length > 0;
 
   const answerTint = (kind: AnswerKind) =>
-    kind === 'yes' ? colors.doneMark : kind === 'missed' ? colors.red : colors.accent;
+    kind === 'yes' ? colors.doneMark : kind === 'missed' || kind === 'kept' ? colors.red : colors.accent;
 
   // The day being asked about, which is the day every answer is recorded on.
   const ownDay = (task: Task) =>
     occurrenceMoment(task, useSettingsStore.getState().dayResetTime) ?? undefined;
+
+  const ownMoment = (task: Task) => {
+    const day = ownDay(task);
+    return day ? new Date(day) : undefined;
+  };
 
   // Keeps the row where it is for a moment. False when it is already held.
   // Called before the write, so the row never leaves the list in between.
@@ -251,6 +272,14 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
     haptics.impactMedium();
     const coins = withCoins(task, () => markMissed(task.id));
     record(task, 'missed', coins);
+  };
+
+  const answerKept = (task: Task) => {
+    if (!hold(task, 'kept')) return;
+    haptics.impactMedium();
+    let entryId: string | null = null;
+    const coins = withCoins(task, () => { entryId = keepAndCharge(task.id, ownMoment(task)); });
+    record(task, 'kept', coins, null, entryId ?? undefined);
   };
 
   const answerLeave = (task: Task) => {
@@ -318,6 +347,10 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
               <View style={styles.card}>
                 {group.tasks.map((task, i) => {
                   const picked = held.find(h => h.row.id === task.id)?.kind;
+                  // The charge is already written while the row is held, so the button keeps what it said.
+                  const keepCoins = picked === 'kept'
+                    ? -(answers.find(a => a.taskId === task.id)?.coins ?? 0)
+                    : keepChargeFor(task.id, ownMoment(task));
                   return (
                   <View key={task.id}>
                     <View style={styles.row}>
@@ -346,6 +379,21 @@ export function MorningCheckInSheet({ visible, onClose, tasks }: Props) {
                         {renderChoice('skip', picked, 'Skip', 'play-skip-forward-outline', colors.accent, accentFill, () => answerSkip(task), `Skip ${task.title}. Moves to ${skipTarget(task)} and nothing is recorded.`)}
                         {renderChoice('missed', picked, 'Missed', 'close', colors.red, redFill, () => answerMissed(task), `Didn’t do ${task.title}`)}
                       </View>
+                      {keepCoins !== null && (
+                        <PressableScale
+                          style={[
+                            styles.keepBtn,
+                            { opacity: picked !== undefined && picked !== 'kept' ? 0.3 : 1 },
+                            picked === 'kept' && styles.keepPicked,
+                          ]}
+                          onPress={() => answerKept(task)}
+                          accessibilityLabel={`Didn’t do ${task.title}. Keep it on my list and take ${formatCoins(keepCoins)}.`}
+                        >
+                          <Text style={[styles.keepText, picked === 'kept' && styles.keepPickedText]}>
+                            {`Didn’t do it, keep it on my list (${formatCoinChange(-keepCoins)})`}
+                          </Text>
+                        </PressableScale>
+                      )}
                     </View>
                     {i < group.tasks.length - 1 && <View style={styles.sep} />}
                   </View>
@@ -446,6 +494,19 @@ function makeStyles(colors: Colors) {
       marginVertical: -spacing.xs,
       borderRadius: radius.full,
     },
+    keepBtn: {
+      minHeight: 44,
+      borderRadius: radius.md,
+      borderWidth: border.hairline,
+      borderColor: colors.red,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xs,
+    },
+    keepText: { color: colors.redText, fontSize: font.sm, fontWeight: fontWeight.semibold, textAlign: 'center' },
+    keepPicked: { backgroundColor: colors.redFill, borderColor: colors.redFill },
+    keepPickedText: { color: colors.onFill },
     leavePicked: { backgroundColor: colors.accentFill },
     leavePickedText: { color: colors.onAccent },
   });
