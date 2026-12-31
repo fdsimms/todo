@@ -19,6 +19,8 @@ import {
   type SearchActionSources,
   type SearchActionsOutcome,
 } from '../utils/searchActions';
+import { searchFoodSources } from '../utils/searchFoodSources';
+import { describeFoodAction, usualFoodActions, type FoodAction } from '../utils/searchFood';
 import { runSearchAction, waterTargetTodayMl, waterTodayMl, type SearchActionReceipt } from '../utils/searchActionRun';
 
 export interface SearchActionsView extends SearchActionsOutcome {
@@ -81,6 +83,15 @@ export function useSearchActions(query: string, active: boolean, limit?: number)
     return entry ? waterTotalMl([entry]) : 0;
   });
 
+  // A read of months of the log, so it is made once per search rather than per
+  // keystroke, and again when something is logged.
+  const searching = active && query.trim().length > 0;
+  const foodCount = useFoodLogStore(s => (searching ? s.totalCount : 0));
+  const food = useMemo(
+    () => (searching && routes.has('FoodLog') ? searchFoodSources() : null),
+    [searching, routes, foodCount],
+  );
+
   return useMemo(() => {
     if (!active || query.trim().length === 0) return NONE;
     const medication = useMedicationStore.getState();
@@ -89,6 +100,7 @@ export function useSearchActions(query: string, active: boolean, limit?: number)
     const sources: SearchActionSources = {
       medications: routes.has('Medications') ? { logs: medication.logs, archived: medication.archived, registered: medication.registered, settings: medication.settings } : null,
       water: routes.has('FoodLog') ? { unit: settings.waterUnit } : null,
+      food,
       mood: routes.has('Mood') ? { symptoms: cachedSymptomVocabulary(useMoodStore.getState().logs), pinned: settings.pinnedSymptoms } : null,
       // The list the grocery screen last had open: the one a person reaching
       // for "add milk" is shopping into, named explicitly so the add and its
@@ -119,7 +131,30 @@ export function useSearchActions(query: string, active: boolean, limit?: number)
       descriptions: new Map(outcome.actions.map(a => [a.key, describeSearchAction(a, ctx)])),
       describe: (a: SearchAction) => describeSearchAction(a, ctx),
     };
-  }, [active, query, routes, limit, liveWaterMl]);
+  }, [active, query, routes, limit, liveWaterMl, food]);
+}
+
+/**
+ * This meal's usual foods, for a search field with nothing in it yet. Read once
+ * each time it empties, so a row just logged stays put, saying so.
+ */
+export function useUsualFoodActions(active: boolean): SearchActionsView {
+  const menuOptions = useNavMenuOptions();
+  const routes = useMemo(
+    () => new Set(menuDestinations(menuOptions).map(d => d.route)),
+    [menuOptions],
+  );
+  return useMemo(() => {
+    if (!active || !routes.has('FoodLog')) return NONE;
+    const actions = usualFoodActions(searchFoodSources());
+    if (actions.length === 0) return NONE;
+    return {
+      actions,
+      onSubmit: null,
+      descriptions: new Map(actions.map(a => [a.key, describeFoodAction(a)])),
+      describe: (a: SearchAction) => describeFoodAction(a as FoodAction),
+    };
+  }, [active, routes]);
 }
 
 /**

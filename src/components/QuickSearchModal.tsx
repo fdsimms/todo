@@ -46,10 +46,12 @@ import { useSettingsStore } from '../store/useSettingsStore';
 import { quickSearch, QUICK_SEARCH_LIMIT } from '../utils/quickSearch';
 import { allElsewhere, describeElsewhere, leadingElsewhere, quickElsewhere, QUICK_ELSEWHERE_LIMIT, type ElsewhereResult } from '../utils/searchElsewhere';
 import { useElsewhereSearch } from '../hooks/useElsewhereSearch';
-import { useSearchActionReceipts, useSearchActions } from '../hooks/useSearchActions';
+import { useSearchActionReceipts, useSearchActions, useUsualFoodActions } from '../hooks/useSearchActions';
 import { QUICK_ACTION_LIMIT, type SearchAction } from '../utils/searchActions';
-import { openMoodLogFor } from '../utils/searchActionRun';
+import { openFoodAddFor, openMoodLogFor } from '../utils/searchActionRun';
 import { SearchActionRow } from './SearchActionRow';
+import { UsualFoodRows } from './UsualFoodRows';
+import { logsFood } from '../utils/searchFood';
 import type { SearchResult, GroupSearchResult, ProjectSearchResult } from '../utils/fuzzySearch';
 import { formatOccurrenceCount, type CollapsedOccurrence } from '../utils/searchCollapse';
 import { displayTitleFor, groupRoster, quotaNextDueLabel } from '../utils/visibilityUtils';
@@ -494,6 +496,7 @@ export function QuickSearchModal({ visible, onClose, onSelectTask, onSelectGroup
   // Undo. Cleared with the query, like `heldIds`.
   const { receipts, run: runReceipt, undo: undoAction, followUp: followUpAction, clear: clearReceipts } = useSearchActionReceipts(query);
   const searchBudget = QUICK_SEARCH_LIMIT - actions.length;
+  const usual = useUsualFoodActions(visible && query.trim().length === 0);
 
   // A screen or setting named by the query leads, above the tasks
   // (leadingElsewhere): "sleep" is the Sleep screen before it is every task
@@ -628,6 +631,11 @@ export function QuickSearchModal({ visible, onClose, onSelectTask, onSelectGroup
       dismiss(() => openMoodLogFor(action));
       return;
     }
+    if (action.kind === 'food' && (action.open || !logsFood(action))) {
+      haptics.tap();
+      dismiss(() => openFoodAddFor(action));
+      return;
+    }
     void runReceipt(action);
   };
 
@@ -713,6 +721,16 @@ export function QuickSearchModal({ visible, onClose, onSelectTask, onSelectGroup
               utils/recentSearches. Capped to the card's own quick-search limit
               rather than the full 8 the setting keeps, for the same reason the
               results list caps itself: an uncapped card isn't quick. */}
+          {trimmed.length === 0 && (
+            <UsualFoodRows
+              view={usual}
+              receipts={receipts}
+              layout="card"
+              onRun={runAction}
+              onUndo={undoAction}
+              onFollowUp={followUpAction}
+            />
+          )}
           {trimmed.length === 0 && recentSearches.length > 0 && (
             <View style={styles.recents}>
               <View style={styles.recentsHeader}>

@@ -78,7 +78,8 @@ import {
 } from '../utils/foodLog';
 import { cookedDishGrams, mealHelping, servingGrams, weighedHelping } from '../utils/mealLog';
 import { UNANSWERED } from '../utils/itemEither';
-import { perServing, recipeNutrition, recipeNutritionLines, recipesWithoutFigures, type NutritionLine } from '../utils/recipeNutrition';
+import { askedRecipeLines } from '../utils/askedRecipeLines';
+import { perServing, recipeNutrition, recipesWithoutFigures, type NutritionLine } from '../utils/recipeNutrition';
 import { standingSwapMap } from '../utils/standingSwaps';
 import { describeProduct, describeProductOfItem } from '../utils/groceryProduct';
 import { isNonFoodAisle } from '../utils/groceryAisles';
@@ -107,7 +108,7 @@ import type { PantryReviewAnswer } from '../utils/pantryReview';
 import { PantryAnswerField } from './PantryAnswerField';
 import { PanelCheckNote } from './PanelCheckNote';
 import { HoldFromHealthRow } from './HoldFromHealthRow';
-import { unfixableQuantityReason, weighableLine, type LineWeighing } from '../utils/ingredientGrams';
+import { weighableLine, type LineWeighing } from '../utils/ingredientGrams';
 import { useAmountOperators } from '../hooks/useAmountOperators';
 import { useKeyboardInsetScroll } from '../hooks/useKeyboardInsetScroll';
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
@@ -1188,18 +1189,7 @@ export function FoodLogEntrySheet({
     if (!picked || picked.kind !== 'dish') return [];
     const recipe = recipes.find(r => r.id === picked.recipeId);
     if (!recipe) return [];
-    // The same map and swaps the dish's own rollup below measures with, so the
-    // lines asked about here are lines of the dish being logged.
-    // Optional lines included (a serving suggestion is the commonest of these):
-    // an amount typed here is what picks one, and a blank adds nothing.
-    return recipeNutritionLines(recipe, items, itemProducts, recipesById, { withOptional: true, ...UNANSWERED }, 1, swaps).filter(line => {
-      // A food with no figures yet is asked about too when the recipe gives it
-      // no amount: it has nothing to count and nothing to be re-measured by,
-      // so the figures are the only thing missing, and this is where it shows.
-      if ((line.state === 'noPanel' || line.state === 'unmatched') && unfixableQuantityReason(line.quantity) === 'noAmount') return true;
-      if (line.state !== 'unmeasured' || !line.nutrition || !line.item) return false;
-      return weighableLine(line.quantity, line.prep, line.nutrition, line.item.name) === null;
-    });
+    return askedRecipeLines(recipe, items, itemProducts, recipesById, swaps);
   }, [picked, recipes, recipesById, items, itemProducts, swaps]);
 
   // The units each of those lines can be measured in, taken from the food's own

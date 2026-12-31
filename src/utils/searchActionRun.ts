@@ -6,6 +6,10 @@ import { useMoodStore } from '../store/useMoodStore';
 import { useMedicationStore } from '../store/useMedicationStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { clockTimeToken } from './clockTime';
+import { useSavedMealsStore } from '../store/useSavedMealsStore';
+import { holdOnLog } from './foodHold';
+import { plannedMealForLog } from './plannedMealForLog';
+import { describeFoodAction, type FoodAction } from './searchFood';
 import { dbGetFoodLogEntries } from '../db/database';
 import { useHealthStore } from '../store/useHealthStore';
 import { dayKeyOf, getCurrentDayStart, getLogicalDayKey } from './dateUtils';
@@ -14,7 +18,7 @@ import { confirmWithinLimit, recordDose, unrecordDose } from './doseRecording';
 import { formatDose } from './medicationLog';
 import { severityLabel } from './moodLog';
 import { describeWater, waterEntryOf, waterHelping, waterTotalMl } from './waterLog';
-import { resetToMood } from '../navigation/navigationRef';
+import { resetToFoodLog, resetToMood } from '../navigation/navigationRef';
 import type { DoseAction, GroceryAction, MoodAction, SearchAction, SymptomAction, WaterAction } from './searchActions';
 import { runPantry } from './searchPantryRun';
 import { topOf, type UndoHistoryActions, type UndoableAction } from './undoHistory';
@@ -191,6 +195,44 @@ function runSymptom(action: SymptomAction): SearchActionReceipt | null {
   };
 }
 
+/** Log a food or saved meal the way the add sheet does: held from Health like it, and linked to the planned meal. */
+function runFood(action: FoodAction): SearchActionReceipt | null {
+  const at = new Date();
+  const hold = holdOnLog(true, useSettingsStore.getState().healthWriteEnabled);
+  const { measurement, meal, slot, name } = action;
+  const recipeId = measurement?.recipeId ?? null;
+  const mealPlanEntryId = plannedMealForLog(at, { slot, recipeId, names: [name] });
+  const title = `Logged ${name}`;
+  // Everything the row said but what it is called, which the title has.
+  const meta = describeFoodAction(action).meta.join(', ');
+  const food = useFoodLogStore.getState();
+  if (meal) {
+    const added = useSavedMealsStore.getState().logMeal(meal, slot, at, {
+      mealPlanEntryId, servings: action.servings, undoable: false, ...hold,
+    });
+    if (added.length === 0) return null;
+    return {
+      title,
+      meta,
+      undo: () => added.forEach(e => useFoodLogStore.getState().removeEntry(e.id, { undoable: false })),
+    };
+  }
+  if (!measurement) return null;
+  const added = food.addEntry({ ...measurement, slot, mealPlanEntryId, at, ...hold });
+  if (!added) return null;
+  const entry = topOf(useFoodLogStore.getState().undoStack);
+  return {
+    title,
+    meta,
+    undo: undoThrough(useFoodLogStore.getState, entry, () => useFoodLogStore.getState().removeEntry(added.id, { undoable: false })),
+  };
+}
+
+/** Open the food log's add sheet, searching for what a food row named. */
+export function openFoodAddFor(action: FoodAction): void {
+  resetToFoodLog(true, true, action.sheetQuery);
+}
+
 /** Open the mood log, filled in with what the words named. */
 export function openMoodLogFor(action: MoodAction): void {
   resetToMood(true, { mood: action.mood, symptom: action.symptom });
@@ -208,6 +250,7 @@ export async function runSearchAction(action: SearchAction): Promise<SearchActio
     case 'symptom': return runSymptom(action);
     case 'grocery': return runGrocery(action);
     case 'pantry': return runPantry(action);
+    case 'food': return runFood(action);
     case 'mood': return null;
   }
 }

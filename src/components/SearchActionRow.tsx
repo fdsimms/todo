@@ -11,6 +11,7 @@ import {
   doseStepper, isRunnable, MAX_DOSE_STEPS, MAX_GLASSES, withDoseCount, withGlasses,
   type ActionDescription, type PantryAnswer, type SearchAction,
 } from '../utils/searchActions';
+import { logsFood } from '../utils/searchFood';
 import { SYMPTOM_SEVERITIES } from '../utils/moodLog';
 import type { SearchActionReceipt } from '../utils/searchActionRun';
 import { FactRow } from './FactLines';
@@ -147,6 +148,36 @@ export function SearchActionRow({ action, description, describe, receipt, layout
   );
 
   const label = [description.title, ...description.meta].join(', ');
+  if (action.kind === 'food') {
+    // The row opens the add sheet, to change the amount or meal; the plus logs
+    // what the row says. Siblings, so each is announced on its own.
+    const logs = logsFood(action);
+    return (
+      <View style={[styles.row, list && styles.listRow]}>
+        <TouchableOpacity
+          style={styles.rowMain}
+          onPress={() => onRun({ ...action, open: true })}
+          activeOpacity={interaction.activeOpacity}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityHint="Opens the add sheet"
+        >
+          {body}
+        </TouchableOpacity>
+        {logs && (
+          <TouchableOpacity
+            onPress={() => onRun(action)}
+            hitSlop={8}
+            activeOpacity={interaction.activeOpacity}
+            accessibilityRole="button"
+            accessibilityLabel={`Log ${action.name}`}
+          >
+            <Ionicons name="add-circle" size={iconSize.lg} color={colors.accent} />
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+  }
   const button = (rowStyle: StyleProp<ViewStyle>) => (
     <TouchableOpacity
       style={rowStyle}

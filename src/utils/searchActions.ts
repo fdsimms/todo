@@ -16,6 +16,7 @@ import { isPinnedSymptom } from './pinnedSymptoms';
 import { matchSymptoms, parseSymptomPhrase } from './symptomQuickLog';
 import { describeWater, WATER_STEP_FL_OZ, WATER_STEP_ML, waterToMl, type WaterUnit } from './waterLog';
 import { groceryNameKey, parseGroceryInput } from './groceryParse';
+import { describeFoodAction, searchFoodActions, type FoodAction, type SearchFoodSources } from './searchFood';
 import { catalogItemForKey } from './groceryPlural';
 import { entryFor } from './groceryLists';
 
@@ -133,7 +134,7 @@ export interface PantryAction {
   answer: PantryAnswer;
 }
 
-export type SearchAction = DoseAction | WaterAction | MoodAction | SymptomAction | GroceryAction | PantryAction;
+export type SearchAction = DoseAction | WaterAction | MoodAction | SymptomAction | GroceryAction | PantryAction | FoodAction;
 
 /** What each kind needs to match against, or null while its screen is hidden. */
 export interface SearchActionSources {
@@ -145,6 +146,8 @@ export interface SearchActionSources {
     settings: MedicationSettingsMap;
   } | null;
   water?: { unit: WaterUnit } | null;
+  /** The food log's history (`searchFood.ts`). */
+  food?: SearchFoodSources | null;
   mood?: { symptoms: readonly string[]; /** Symptoms rated 0 to 10 on the check-in's slider; only these take "headache 6". */ pinned?: readonly string[] } | null;
   groceries?: {
     items: readonly GroceryItem[];
@@ -525,6 +528,7 @@ export function searchActions(
     const water = waterAction(text, sources.water.unit);
     if (water) found.push(water);
   }
+  if (sources.food) found.push(...searchFoodActions(text, sources.food));
   if (sources.mood) {
     // The write comes before the screen that opens, so the one-tap row leads.
     found.push(...symptomActions(text, sources.mood.symptoms, sources.mood.pinned));
@@ -667,5 +671,6 @@ export function describeSearchAction(action: SearchAction, ctx: DescribeContext)
     case 'symptom': return describeSymptom(action, ctx);
     case 'grocery': return describeGrocery(action);
     case 'pantry': return describePantry(action);
+    case 'food': return describeFoodAction(action);
   }
 }

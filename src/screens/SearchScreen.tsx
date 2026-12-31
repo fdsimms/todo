@@ -20,9 +20,10 @@ import {
   Platform,
   KeyboardAvoidingView,
   AppState,
+  ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useRoute, useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { CategoryName } from '../components/CategoryMark';
@@ -68,9 +69,11 @@ import { format } from 'date-fns/format';
 import { useFilterField } from '../hooks/useFilterField';
 import { useElsewhereSearch } from '../hooks/useElsewhereSearch';
 import { SearchSnippet } from '../components/SearchSnippet';
-import { useSearchActionReceipts, useSearchActions } from '../hooks/useSearchActions';
+import { useSearchActionReceipts, useSearchActions, useUsualFoodActions } from '../hooks/useSearchActions';
 import { SearchActionRow } from '../components/SearchActionRow';
-import { openMoodLogFor } from '../utils/searchActionRun';
+import { openFoodAddFor, openMoodLogFor } from '../utils/searchActionRun';
+import { logsFood } from '../utils/searchFood';
+import { UsualFoodRows } from '../components/UsualFoodRows';
 import { haptics } from '../utils/haptics';
 import type { SearchAction } from '../utils/searchActions';
 import { openElsewhereResult } from '../navigation/openSearchResult';
@@ -675,8 +678,15 @@ export function SearchScreen() {
       openMoodLogFor(action);
       return;
     }
+    if (action.kind === 'food' && (action.open || !logsFood(action))) {
+      haptics.tap();
+      openFoodAddFor(action);
+      return;
+    }
     void runReceipt(action);
   }, [runReceipt]);
+  // Read again on each visit: this tab stays mounted behind the others.
+  const usual = useUsualFoodActions(useIsFocused() && query.trim().length === 0);
 
   // ==== result sections ====
   const isActive = (r: SearchResult) => ranksAsActive(r.task, heldIds);
@@ -927,9 +937,18 @@ export function SearchScreen() {
             bottomOffset={tabBarHeight}
           />
         ) : query.trim().length === 0 ? (
-          recentSearches.length > 0 ? (
+          recentSearches.length > 0 || usual.actions.length > 0 ? (
+            <ScrollView key="idle" keyboardShouldPersistTaps="handled">
+            <UsualFoodRows
+              view={usual}
+              receipts={receipts}
+              layout="list"
+              onRun={runAction}
+              onUndo={undoAction}
+              onFollowUp={followUpAction}
+            />
+            {recentSearches.length > 0 && (
             <CardSection
-              key="recents"
               title="Recent"
               lineInset={RECENT_TEXT_INSET}
               right={(
@@ -957,6 +976,8 @@ export function SearchScreen() {
                 </TouchableOpacity>
               ))}
             </CardSection>
+            )}
+            </ScrollView>
           ) : (
             <EmptyState
               key="prompt"
