@@ -2301,11 +2301,13 @@ describe('demo seed — people', () => {
 
   // Already falls out of the existing seed with no new rows: the completed
   // "Coffee with Mom". A regression guard rather than new demo content.
+  // Asked of the year the coffee falls in, not today's: it is 20 days back, so
+  // until January 21 that is last year, and Stats has nothing to say yet.
   it('has a year in review to show, from the existing seed alone', () => {
-    const today = getCurrentDayStart();
-    const { startIso, endIso } = taskYearRange(today);
-    const timeCount = timeTogetherInRange(useTaskStore.getState().tasks, startIso, endIso);
-    expect(timeCount).toBeGreaterThan(0);
+    const { tasks } = useTaskStore.getState();
+    const coffee = tasks.find(t => t.title === 'Coffee with Mom')!;
+    const { startIso, endIso } = taskYearRange(new Date(coffee.completedAt!));
+    expect(timeTogetherInRange(tasks, startIso, endIso)).toBeGreaterThan(0);
   });
 
   it('seeds a note of every kind, since each one lands somewhere different', () => {
