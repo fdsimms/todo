@@ -2825,7 +2825,7 @@ describe('estimateMealNutrition with a photo', () => {
 describe('draftWorkoutFromText', () => {
   const options = {
     exerciseNames: ['Bench press', 'Cable fly', 'Bench press'], unit: 'lb' as const, today: '2026-10-21',
-    context: { routines: [], workouts: [] },
+    context: { routines: [], workouts: [] }, unavailable: [] as string[], restSeconds: 90,
   };
   const reply = { title: 'Push', exercises: [{ name: 'Bench press', sets: [{ kind: 'working', reps: 5, weight: 185 }] }] };
 
@@ -2869,6 +2869,23 @@ describe('draftWorkoutFromText', () => {
     const plain = JSON.parse((bare.mock.calls[bare.mock.calls.length - 1][1] as RequestInit).body as string).messages[0].content;
     expect(plain).not.toContain('Their routines');
     expect(plain).not.toContain('Their recent workouts');
+  });
+
+  it('lets a plan be filled out to a length, never with what the gym lacks, and leaves a record alone', async () => {
+    const asked = { ...options, unavailable: ['Cable fly'] };
+    const sent = (spy: ReturnType<typeof mockFetchOnce>) =>
+      JSON.parse((spy.mock.calls[spy.mock.calls.length - 1][1] as RequestInit).body as string);
+
+    const plan = mockFetchOnce(toolUseResponse('draft_workout', reply));
+    await draftWorkoutFromText('pull ups and other upper body stuff, 20 minutes', 'routine', asked);
+    expect(sent(plan).system).toContain('choose the rest yourself');
+    expect(sent(plan).system).toContain('10 minutes is about 5 sets');
+    expect(sent(plan).messages[0].content).toContain('Not possible at their gym:\nCable fly');
+
+    const log = mockFetchOnce(toolUseResponse('draft_workout', reply));
+    await draftWorkoutFromText('pull ups yesterday', 'log', asked);
+    expect(sent(log).system).not.toContain('choose the rest yourself');
+    expect(sent(log).messages[0].content).not.toContain('Not possible at their gym');
   });
 
   it('says no exercises were described for a reply with none, without a request for a blank description', async () => {

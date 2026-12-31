@@ -9,7 +9,8 @@
 //
 //   - **Nothing is invented.** A weight, rep count, rest or progression that
 //     the description didn't state stays empty, so the editor shows a blank
-//     rather than a number somebody might save believing it was theirs.
+//     rather than a number somebody might save believing it was theirs. A plan
+//     that asks to be filled out gets exercises and set counts, never loads.
 //   - **Nothing stated is dropped quietly.** Text that wasn't a lift goes to the
 //     notes, a name that isn't plainly one of the person's exercises waits for a
 //     choice (`matchExerciseName`, the import's own matcher), and a set cut for
