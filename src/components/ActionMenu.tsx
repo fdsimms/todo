@@ -27,6 +27,8 @@ export interface ActionMenuAction {
   icon?: IconName;
   /** Runs once the menu has finished closing. Omit when `choices` is given. */
   onPress?: () => void;
+  /** As on a choice, for a menu that is itself a pick of one: ticks the current row. */
+  checked?: boolean;
   /** Opens a second list inside the same card, with a back row, instead of acting. */
   choices?: ActionMenuChoice[];
   /** Drawn in red in its own group below the others. */
@@ -93,7 +95,13 @@ export function ActionMenu({ visible, title, message, actions, anchor, startOpen
         activeOpacity={interaction.activeOpacity}
         accessibilityRole="button"
         accessibilityLabel={action.label}
+        accessibilityState={{ selected: action.checked }}
       >
+        {action.checked !== undefined && (
+          <View style={styles.tick}>
+            {action.checked && <Ionicons name="checkmark" size={18} color={colors.accent} />}
+          </View>
+        )}
         {action.icon && <NamedIcon name={action.icon} size={18} color={action.destructive ? colors.red : colors.accent} />}
         <Text style={[styles.label, action.destructive && styles.labelDestructive]}>{action.label}</Text>
         {action.choices && <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} style={styles.chevron} />}
