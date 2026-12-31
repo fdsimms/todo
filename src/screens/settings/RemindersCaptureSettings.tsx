@@ -20,6 +20,9 @@ import { SettingsRow } from './SettingsRow';
 import { SettingsChoiceTray } from './SettingsChoiceTray';
 import { makeSettingsStyles } from './settingsStyles';
 import { ReminderCapturesSheet } from '../../components/ReminderCapturesSheet';
+import { LazySheet } from '../../components/LazySheet';
+import { SiriPhrasesSheet } from '../../components/SiriPhrasesSheet';
+import { siriPhrasesSummary } from '../../utils/siriPhrases';
 import { activeReminderCaptures, captureListIds } from '../../utils/reminderCaptures';
 import { alertPermissionOff } from '../../utils/permissionAlert';
 import { BUTTON_LABEL } from '../../copy/shared';
@@ -47,6 +50,7 @@ export function RemindersCaptureSettings() {
   const remindersImportDelete = useSettingsStore(s => s.remindersImportDelete);
   const setRemindersImportDelete = useSettingsStore(s => s.setRemindersImportDelete);
   const kitchenEnabled = useSettingsStore(s => s.kitchenEnabled);
+  const workoutsEnabled = useSettingsStore(s => s.workoutsEnabled);
   const groceryImportEnabled = useSettingsStore(s => s.groceryImportEnabled);
   const setGroceryImportEnabled = useSettingsStore(s => s.setGroceryImportEnabled);
   const groceryImportListId = useSettingsStore(s => s.groceryImportListId);
@@ -97,6 +101,7 @@ export function RemindersCaptureSettings() {
     set(!open);
   };
   const [capturesOpen, setCapturesOpen] = useState(false);
+  const [siriPhrasesOpen, setSiriPhrasesOpen] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
   const [importResult, setImportResult] = useState<string | null>(null);
   const selectedReminderList = findReminderList(reminderLists ?? [], remindersImportListId);
@@ -702,12 +707,16 @@ export function RemindersCaptureSettings() {
         section, the setup instructions for the first would look like they
         applied to the second.
 
-        Each row's hint is the phrase itself and `alwaysShowHint` carries it
+        The first two rows' hint is the phrase itself and `alwaysShowHint` carries it
         past "Hide help text", which is the case that prop is for: these rows
         have no control, so the hint is not an explanation of the row, it is
         the whole row. Gated, both would read as bare labels naming a thing the
         app can do without ever saying how. What each phrase can vary is in the
-        footer instead, which stays gated like every other footer. */}
+        footer instead, which stays gated like every other footer.
+
+        Everything else there is to say is behind the last row, in a sheet: one
+        row each would be longer than the rest of this page (the owner's choice,
+        30 December 2026, over a row for every kind). */}
     <SettingsSection
       label="Siri shortcuts"
       footer={
@@ -737,7 +746,25 @@ export function RemindersCaptureSettings() {
           />
         </>
       )}
+      <View style={styles.sep} />
+      <SettingsRow
+        entryId="siriPhrases"
+        icon="chatbubbles-outline"
+        label="Everything you can say"
+        hint={siriPhrasesSummary({ kitchenEnabled, workoutsEnabled })}
+        chevron
+        onPress={() => setSiriPhrasesOpen(true)}
+      />
     </SettingsSection>
+
+    <LazySheet open={siriPhrasesOpen}>
+      <SiriPhrasesSheet
+        visible={siriPhrasesOpen}
+        onClose={() => setSiriPhrasesOpen(false)}
+        kitchenEnabled={kitchenEnabled}
+        workoutsEnabled={workoutsEnabled}
+      />
+    </LazySheet>
     </>
   );
 }

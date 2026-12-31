@@ -542,6 +542,7 @@ Where each component can appear.
 - `src/components/Sidebar.tsx` — on app shell
 - `src/components/SidebarRail.tsx` — on app shell
 - `src/components/SimpleBulkBar.tsx` — on ArchivedScreen, LogbookScreen, PeopleScreen
+- `src/components/SiriPhrasesSheet.tsx` — on SettingsGroupScreen
 - `src/components/Skeleton.tsx` — on ArchivedScreen, AutomationsScreen, BackfillScreen, BloodPressureScreen, CalendarScreen, CategoriesScreen, CategoryDetailScreen, CookbooksScreen, ExperimentsScreen, FoodLogScreen, GroceryScreen, JournalScreen, +33 more
 - `src/components/SkeletonRows.tsx` — on ArchivedScreen, BackfillScreen, CalendarScreen, CategoryDetailScreen, FoodLogScreen, GroceryScreen, KitchenScreen, LogbookScreen, MealPlanScreen, MedicationDetailScreen, MedicationScreen, PersonDetailScreen, +13 more
 - `src/components/SleepChart.tsx` — on SleepScreen
