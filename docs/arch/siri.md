@@ -10,8 +10,8 @@ The native rules (which target an intent compiles into, the `.tool` macro, App S
   stores and calls their actions; `src/utils/siriAnswers.ts` is the words and nothing else. "How much
   sodium do I have left?" is `describeAgainstTarget`, "when did I last take ibuprofen?" is
   `limitStatus`.
-- **A row is acted on only when every word said is in its name.** A near miss is named back ("Did you
-  mean…") and nothing changes. Several matches come back as options and Siri asks which.
+- **A row is acted on only when every word said is in its name.** A near miss is named back ("The
+  closest is …") and nothing changes. Several matches come back as options and Siri asks which.
   `src/utils/siriNames.ts` says why this isn't `fuzzySearch`.
 - **Siri never says something happened when it might not have.** Taking a request commits to it: one
   the app never took is withdrawn, so "nothing was changed" is true, and one it took and didn't finish
