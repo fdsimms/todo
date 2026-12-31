@@ -115,6 +115,8 @@ import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { CatalogLinkPicker } from './CatalogLinkPicker';
 import { EmptyNote } from './EmptyNote';
 import { InlineAction } from './InlineAction';
+import { PieceWeightRow } from './PieceWeightRow';
+import { PIECE_LABEL } from '../utils/pieceWeight';
 import { Skeleton } from './Skeleton';
 import { GhostFoodRows } from './SkeletonRows';
 import { GlassLayer, glassSupported } from './GlassLayer';
@@ -1484,6 +1486,20 @@ export function FoodLogEntrySheet({
     haptics.success();
   };
 
+  /** A piece weight saved on the food's own row; the amount starts on the pieces weighed. */
+  const handleSavePieceWeight = (panel: FoodNutrition, count: number) => {
+    if (!picked) return;
+    if (picked.productId) setProductNutrition(picked.productId, panel);
+    else if (picked.panelItemId) setItemNutrition(picked.panelItemId, panel);
+    else { haptics.error(); return; }
+    setPicked({ ...picked, panel });
+    const unit = foodUnitOptionsFor(panel).find(o => o.key === PIECE_LABEL);
+    if (!unit) return;
+    setAmountUnit(unit.key);
+    setAmountNumber(String(count));
+    setAmount(composeAmount(String(count), unit));
+  };
+
   /**
    * Whether the food on screen is one a database answered and the catalog has
    * never heard of.
@@ -2849,6 +2865,16 @@ export function FoodLogEntrySheet({
                 </View>
               );
             })()}
+
+            {picked.kind === 'food' && picked.panel && (
+              <PieceWeightRow
+                key={picked.key}
+                panel={picked.panel}
+                savable={!!picked.productId || !!picked.panelItemId}
+                onSave={handleSavePieceWeight}
+                onFocusInput={keyboardScroll.focusInput}
+              />
+            )}
 
             {usingFoodUnitPills && amountUnit === 'g' && (
               <View style={styles.plateWeighIn}>

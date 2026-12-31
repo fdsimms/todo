@@ -17,6 +17,7 @@ import { helpingAtTypedWeight } from './foodRecall';
 import { groceryNameKey } from './groceryParse';
 import { isNutrientOnlyEntry } from './nutrientLog';
 import { hasChoices } from './savedMealChoice';
+import { PIECE_LABEL } from './pieceWeight';
 import { isWaterEntry } from './waterLog';
 
 /**
@@ -123,10 +124,12 @@ function foodsIn(entries: readonly FoodLogEntry[]): Food[] {
 interface TypedAmount {
   number: string;
   grams: boolean;
+  /** "7 pieces of …": the food's saved piece, whatever it was last logged in. */
+  pieces: boolean;
 }
 
 const VERB_RE = /^(?:i\s+)?(?:ate|eat|had|log)\s+/i;
-const AMOUNT_RE = /^(\d+(?:\.\d+)?)(\s*(?:g|grams?))?\s+(?:of\s+)?(\S.*)$/i;
+const AMOUNT_RE = /^(\d+(?:\.\d+)?)(\s*(?:g|grams?))?\s+(?:(pieces?)\s+)?(?:of\s+)?(\S.*)$/i;
 const USUAL_RE = /^(?:my\s+|the\s+)?usual\s+(breakfast|lunch|dinner|snack)$/i;
 
 /** Units that measure rather than count, so "2 yogurt" never means two of one. */
@@ -150,8 +153,13 @@ function catalogMeasurement(
   let amount: string | null = last?.amount ?? null;
   if (typed?.grams) amount = `${typed.number}g`;
   else if (typed) {
-    const unit = foodUnitOptionsFor(panel).find(o => o.key === last?.unitKey);
-    amount = unit && !MEASURE_UNIT_RE.test(unit.key) ? composeFoodAmount(typed.number, unit) : null;
+    // A count is in the unit it was last logged in when that unit counts
+    // ("egg"), and otherwise, or when "pieces" was typed, in the saved piece.
+    const options = foodUnitOptionsFor(panel);
+    const lastUnit = options.find(o => o.key === last?.unitKey && !MEASURE_UNIT_RE.test(o.key));
+    const piece = options.find(o => o.key === PIECE_LABEL);
+    const unit = typed.pieces ? piece : lastUnit ?? piece;
+    amount = unit ? composeFoodAmount(typed.number, unit) : null;
   }
   if (!amount) return null;
   const scaled = scalePanelToAmount(panel, amount, null, undefined, entry.label);
@@ -180,6 +188,7 @@ function measurementFor(
   if (entry.itemId || entry.productId) return catalogMeasurement(food, typed, sources);
   const unlinked = { recipeId: null, itemId: null, productId: null };
   if (!typed) return { ...helpingAgain(entry), ...unlinked };
+  // A count needs a unit saved on a catalog row, which this has none of.
   if (!typed.grams) return null;
   const helping = helpingAtTypedWeight(entry, query, sources.now);
   return helping
@@ -261,8 +270,8 @@ export function searchFoodActions(query: string, sources: SearchFoodSources, lim
   }
 
   const amount = AMOUNT_RE.exec(rest);
-  const typed: TypedAmount | null = amount ? { number: amount[1], grams: !!amount[2] } : null;
-  const words = amount ? amount[3] : rest;
+  const typed: TypedAmount | null = amount ? { number: amount[1], grams: !!amount[2], pieces: !!amount[3] } : null;
+  const words = amount ? amount[4] : rest;
   const key = groceryNameKey(words);
   if (!key || (!verb && !typed && key.length < BARE_NAME_MIN_LENGTH)) return [];
 
