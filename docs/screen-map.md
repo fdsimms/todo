@@ -72,7 +72,7 @@ components below.
 - `src/screens/TodayScreen.tsx` — ActiveFilterPill, AddTaskFab, AgentSuggestionCards, AllClearMark, AnimatedCollapsible, ApplyTemplateSheet, BackChip, BulkActionBar, CardSheet, CategoryOrderSheet, CompletionCollapse, CreatedTaskToast, +60 more
 - `src/screens/UnattendedLogScreen.tsx` — ActivitySourceSheet, EmptyState, HoverTouchable, HubPills, InlineAction, ScreenHeader, ScreenSettingsSheet, ScrollToTopButton, SectionCard, SectionHeading
 - `src/screens/WeightScreen.tsx` — CardSection, EmptyState, Fab, HoverTouchable, HubPills, LogWeightSheet, ProgressBar, ScreenHeader, ScreenSettingsSheet, ScrollToTopButton, SegmentedControl, Skeleton, +2 more
-- `src/screens/WorkoutModeScreen.tsx` — ActionMenu, CardSheet, CheckPop, ComplexRoundRow, CountStepper, DescribeWorkoutSheet, EmptyNote, ExerciseDetailSheet, ExercisePhotos, ExercisePickerSheet, ExerciseRestSheet, FactLines, +25 more
+- `src/screens/WorkoutModeScreen.tsx` — ActionMenu, CardSheet, CheckPop, ComplexRoundRow, CountStepper, DescribeWorkoutSheet, EmptyNote, ExerciseDetailSheet, ExercisePhotos, ExercisePickerSheet, ExerciseRestSheet, FactLines, +26 more
 - `src/screens/WorkoutsScreen.tsx` — ActionMenu, CardSheet, CsvExportSheet, EmptyNote, EmptyState, ExerciseDetailSheet, ExerciseFilterBar, Fab, FactLines, GroupNameSheet, GymWorkoutParts, GymsSheet, +19 more
 
 ## Components
@@ -661,6 +661,7 @@ Where each component can appear.
 - `src/components/WorkoutImportSheet.tsx` — on WorkoutsScreen
 - `src/components/WorkoutModeHeader.tsx` — on WorkoutModeScreen
 - `src/components/WorkoutModeHost.tsx` — on app shell
+- `src/components/WorkoutNote.tsx` — on WorkoutModeScreen, WorkoutsScreen
 - `src/components/WorkoutOverview.tsx` — on WorkoutsScreen
 - `src/components/WorkoutRecordRows.tsx` — on WorkoutModeScreen, WorkoutsScreen
 - `src/components/WorkoutRestBar.tsx` — on WorkoutModeScreen

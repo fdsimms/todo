@@ -694,20 +694,40 @@ function proposePercent(input: ProposalInput, targets: RoutineSetTarget[]): Prop
 
 // ==== the words on the card ====
 
-/**
- * "Today 3 × 6–8 at 82.5 kg.", "Today 3 × 5 at 65, 75 and 85 kg.": what the
- * proposal asks for, as the card's first line. Null for one with no sets.
- */
-export function proposalHeadline(p: Proposal, unit: WeightUnit, scale = 1): string | null {
+/** What a proposal asks for, part by part, as the card's tiles and headline show it. */
+export interface ProposalTarget {
+  sets: number;
+  /** "10" or "6–8"; null where the sets name no reps. */
+  reps: string | null;
+  /** "27.5", or "65, 75 and 85" for sets at different loads, with no unit. */
+  weight: string;
+}
+
+/** Null for a proposal with no sets. */
+export function proposalTarget(p: Proposal, unit: WeightUnit, scale = 1): ProposalTarget | null {
   if (p.sets.length === 0) return null;
   const reps = p.repsMin !== null && p.repsMax !== null && p.repsMin !== p.repsMax
     ? `${p.repsMin}–${p.repsMax}`
     : p.repsMin ?? p.repsMax;
   const shown = p.sets.map(s => formatWeightNumber(s.weightKg * scale, unit));
-  const weights = shown.every(w => w === shown[0]) ? shown[0] : joinAnd(shown);
+  return {
+    sets: p.sets.length,
+    reps: reps === null ? null : String(reps),
+    weight: shown.every(w => w === shown[0]) ? shown[0] : joinAnd(shown),
+  };
+}
+
+/**
+ * "Today 3 × 6–8 at 82.5 kg.", "Today 3 × 5 at 65, 75 and 85 kg.": what the
+ * proposal asks for, as one sentence. Null for one with no sets.
+ */
+export function proposalHeadline(p: Proposal, unit: WeightUnit, scale = 1): string | null {
+  const target = proposalTarget(p, unit, scale);
+  if (!target) return null;
+  const { sets, reps, weight } = target;
   return reps === null
-    ? `Today ${p.sets.length} ${p.sets.length === 1 ? 'set' : 'sets'} at ${weights} ${unit}.`
-    : `Today ${p.sets.length} × ${reps} at ${weights} ${unit}.`;
+    ? `Today ${sets} ${sets === 1 ? 'set' : 'sets'} at ${weight} ${unit}.`
+    : `Today ${sets} × ${reps} at ${weight} ${unit}.`;
 }
 
 /**

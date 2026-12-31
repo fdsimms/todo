@@ -11,7 +11,7 @@ import {
   proposalApplied,
   weightsPlanned,
   proposalEdits,
-  proposalHeadline,
+  proposalHeadline, proposalTarget,
   proposeNext,
   rampSteps,
   rampWarmupsToAdd,
@@ -583,5 +583,25 @@ describe('a rep range the workout gave an exercise with no rep target', () => {
     const own = item('double', range(6, 8, 3));
     const p = proposeNext(input({ scheme: 'double', item: own, history: lastTime, repRange: { repsMin: 8, repsMax: 12 } }))!;
     expect(p.repsMax).toBe(8);
+  });
+});
+
+describe('proposalTarget', () => {
+  const base = { exerciseId: 'e', scheme: 'double', move: 'same', reason: '', brief: '', lastKg: null } as const;
+  const set = (weightKg: number, reps: number | null) => ({ kind: 'working', weightKg, reps }) as const;
+
+  it('gives the sets, reps and weight apart', () => {
+    const p = { ...base, repsMin: 6, repsMax: 8, sets: [set(80, 8), set(80, 8)] } as unknown as Parameters<typeof proposalTarget>[0];
+    expect(proposalTarget(p, 'kg')).toEqual({ sets: 2, reps: '6–8', weight: '80' });
+  });
+
+  it('lists different weights and leaves unnamed reps out', () => {
+    const p = { ...base, repsMin: null, repsMax: null, sets: [set(65, null), set(75, null)] } as unknown as Parameters<typeof proposalTarget>[0];
+    expect(proposalTarget(p, 'kg')).toEqual({ sets: 2, reps: null, weight: '65 and 75' });
+  });
+
+  it('is null with no sets', () => {
+    const p = { ...base, repsMin: null, repsMax: null, sets: [] } as unknown as Parameters<typeof proposalTarget>[0];
+    expect(proposalTarget(p, 'kg')).toBeNull();
   });
 });
