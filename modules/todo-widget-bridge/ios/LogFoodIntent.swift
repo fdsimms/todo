@@ -8,9 +8,10 @@ import Foundation
 // AppEntity/AppEnum parameters) and Siri asks "What did you eat?" with the
 // intent's own requestValueDialog instead.
 //
-// perform() queues the description with the moment it was said and opens the
-// app, which hands it to the offline meal queue on the next foreground
-// (processPendingFoods in src/utils/widgetSync.ts). Nothing is logged here or
+// perform() queues the description with the moment it was said, then has the
+// app hand it to the offline meal queue (processPendingFoods in
+// src/utils/widgetSync.ts) and says so, without opening it (`siriCapture`,
+// SiriRequests.swift). Nothing is logged here or
 // by that drain: the queue estimates the meal and a person confirms it on the
 // Food log screen, the rule src/utils/estimateQueue.ts states.
 private enum PendingFoodStore {
@@ -38,32 +39,35 @@ private enum PendingFoodStore {
 
     static func append(_ food: PendingFood) {
         guard let fileURL = fileURL() else { return }
-        var queued: [PendingFood] = []
-        if let data = try? Data(contentsOf: fileURL),
-           let decoded = try? JSONDecoder().decode([PendingFood].self, from: data) {
-            queued = decoded
+        // One coordinated write with the app's drain, which can run at any moment
+        // now that these are applied as they are asked for (WatchSession.swift).
+        coordinatedQueueWrite(fileURL) { url in
+            var queued: [PendingFood] = []
+            if let data = try? Data(contentsOf: url),
+               let decoded = try? JSONDecoder().decode([PendingFood].self, from: data) {
+                queued = decoded
+            }
+            queued.append(food)
+            guard let data = try? JSONEncoder().encode(queued) else { return }
+            try? FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try? data.write(to: url, options: .atomic)
         }
-        queued.append(food)
-        guard let data = try? JSONEncoder().encode(queued) else { return }
-        try? FileManager.default.createDirectory(
-            at: fileURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try? data.write(to: fileURL, options: .atomic)
     }
 }
 
+@AppIntent(.tool)
 struct LogFoodIntent: AppIntent {
     static var title: LocalizedStringResource = "Log Food"
-    static var description = IntentDescription("Describes a meal or snack to add to your food log.")
+    static var description = IntentDescription("Writes down a meal or snack the person ate, for their food log. Not for water.")
 
-    // The same pair LogDreamIntent carries.
-    static var openAppWhenRun: Bool = true
-
-    @available(iOS 26.0, *)
-    static var supportedModes: IntentModes { .foreground(.immediate) }
-
-    @Parameter(title: "Food", requestValueDialog: IntentDialog("What did you eat?"))
+    @Parameter(
+        title: "Food",
+        description: "What was eaten and how much, in the person's own words, such as \"two eggs and toast\"",
+        requestValueDialog: IntentDialog("What did you eat?")
+    )
     var food: String
 
     static var parameterSummary: some ParameterSummary {
@@ -76,15 +80,19 @@ struct LogFoodIntent: AppIntent {
         self.food = food
     }
 
-    func perform() async throws -> some IntentResult {
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let trimmed = food.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return .result() }
+        guard !trimmed.isEmpty else {
+            let say = "Nothing was said, so nothing was added."
+            return .result(value: say, dialog: siriDialog(say))
+        }
         PendingFoodStore.append(
             PendingFoodStore.PendingFood(
                 text: trimmed,
                 at: ISO8601DateFormatter().string(from: Date())
             )
         )
-        return .result()
+        let say = await siriCapture("food", done: "Saved. Check it on the Food log screen to finish logging it.")
+        return .result(value: say, dialog: siriDialog(say))
     }
 }

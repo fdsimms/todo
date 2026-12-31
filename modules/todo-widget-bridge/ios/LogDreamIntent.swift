@@ -8,12 +8,13 @@ import Foundation
 // AppEntity/AppEnum parameters) and Siri asks "What did you dream?" with the
 // intent's own requestValueDialog instead.
 //
-// perform() queues the dream with the moment it was said and opens the app,
-// which writes it on the next foreground (processPendingDreams in
-// src/utils/widgetSync.ts). The moment travels with it so a dream said on
-// waking files under that day however long the app takes to get round to it.
-// Nothing here reads the journal, and the app navigates nowhere on arrival,
-// so the journal's Face ID lock stays closed: this can only add.
+// perform() queues the dream with the moment it was said, then has the app
+// write it (processPendingDreams in src/utils/widgetSync.ts) and says so,
+// without opening it (`siriCapture`, SiriRequests.swift). The moment travels
+// with it so a dream said on waking files under that day however long the app
+// takes to get round to it. Nothing here reads the journal, and the app
+// navigates nowhere, so the journal's Face ID lock stays closed: this can only
+// add.
 private enum PendingDreamStore {
     // Must match the same literals in TodoWidgetBridgeModule.swift, which
     // drains the file. File-scoped `private`, so each file keeps its own copy,
@@ -44,32 +45,38 @@ private enum PendingDreamStore {
 
     static func append(_ dream: PendingDream) {
         guard let fileURL = fileURL() else { return }
-        var queued: [PendingDream] = []
-        if let data = try? Data(contentsOf: fileURL),
-           let decoded = try? JSONDecoder().decode([PendingDream].self, from: data) {
-            queued = decoded
+        // One coordinated write with the app's drain, which can run at any moment
+        // now that these are applied as they are asked for (WatchSession.swift).
+        coordinatedQueueWrite(fileURL) { url in
+            var queued: [PendingDream] = []
+            if let data = try? Data(contentsOf: url),
+               let decoded = try? JSONDecoder().decode([PendingDream].self, from: data) {
+                queued = decoded
+            }
+            queued.append(dream)
+            guard let data = try? JSONEncoder().encode(queued) else { return }
+            try? FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try? data.write(to: url, options: .atomic)
         }
-        queued.append(dream)
-        guard let data = try? JSONEncoder().encode(queued) else { return }
-        try? FileManager.default.createDirectory(
-            at: fileURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try? data.write(to: fileURL, options: .atomic)
     }
 }
 
+@AppIntent(.tool)
 struct LogDreamIntent: AppIntent {
     static var title: LocalizedStringResource = "Log a Dream"
-    static var description = IntentDescription("Writes down a dream in your dream log.")
+    static var description = IntentDescription("Writes down a dream in the person's dream log.")
 
-    // The same pair MarkDisposedIntent and LogMedicationIntent carry.
-    static var openAppWhenRun: Bool = true
+    // The journal stays behind an unlocked phone, as it does in the app.
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @available(iOS 26.0, *)
-    static var supportedModes: IntentModes { .foreground(.immediate) }
-
-    @Parameter(title: "Dream", requestValueDialog: IntentDialog("What did you dream?"))
+    @Parameter(
+        title: "Dream",
+        description: "What happened in the dream, in the person's own words",
+        requestValueDialog: IntentDialog("What did you dream?")
+    )
     var dream: String
 
     static var parameterSummary: some ParameterSummary {
@@ -82,9 +89,12 @@ struct LogDreamIntent: AppIntent {
         self.dream = dream
     }
 
-    func perform() async throws -> some IntentResult {
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let trimmed = dream.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return .result() }
+        guard !trimmed.isEmpty else {
+            let say = "Nothing was said, so nothing was added."
+            return .result(value: say, dialog: siriDialog(say))
+        }
         PendingDreamStore.append(
             PendingDreamStore.PendingDream(
                 text: trimmed,
@@ -92,6 +102,7 @@ struct LogDreamIntent: AppIntent {
                 kind: nil
             )
         )
-        return .result()
+        let say = await siriCapture("journal", done: "Saved your dream.")
+        return .result(value: say, dialog: siriDialog(say))
     }
 }

@@ -213,6 +213,40 @@ export function clampStepIndex(index: number, count: number): number {
   return Math.min(Math.floor(index), count - 1);
 }
 
+/** Where a cook is: -1 is the mise en place screen, 0.. a step, and `finished` the end screen. */
+export interface CookPlace {
+  rawIndex: number;
+  finished: boolean;
+}
+
+/** Whether there is anything to gather before the method starts, so whether there is a mise en place to be on. */
+export function hasMiseEnPlace(gather: { ingredients: number; blanks: number; ovenSetups: number }): boolean {
+  return gather.ingredients > 0 || gather.blanks > 0 || gather.ovenSetups > 0;
+}
+
+/**
+ * Where Next and Back lead, for the buttons on the page and for "next step"
+ * said to Siri (`siriRun.ts`), which can move a cook whose page isn't open.
+ *
+ * Next off the last step is the end screen. Back off the end screen is the
+ * last step again, so a Done pressed a step early is undone where it was
+ * pressed, and Back off step 1 is the mise en place when there was one to
+ * leave. A move with nowhere to go returns the place it was given.
+ */
+export function moveCook(place: CookPlace, move: 'next' | 'back', ctx: { stepCount: number; hasMise: boolean }): CookPlace {
+  const { stepCount, hasMise } = ctx;
+  if (stepCount <= 0) return place;
+  const atMise = place.rawIndex === -1;
+  const index = atMise ? -1 : clampStepIndex(place.rawIndex, stepCount);
+  if (move === 'next') {
+    if (place.finished) return place;
+    return index === stepCount - 1 ? { rawIndex: index, finished: true } : { rawIndex: index + 1, finished: false };
+  }
+  if (place.finished) return { rawIndex: index, finished: false };
+  if (index === 0 && hasMise) return { rawIndex: -1, finished: false };
+  return { rawIndex: atMise ? -1 : Math.max(0, index - 1), finished: false };
+}
+
 /**
  * "Step 3 of 8" — the position line, and the only place cook mode counts.
  *

@@ -5,9 +5,9 @@ import { medicationKey, medicationVocabulary } from './medicationLog';
  * The medications Siri can hear, and the doses it queues.
  *
  * `pantryIndex.ts` pointed at the medication log: `LogMedicationIntent`'s
- * entity query matches a spoken name against this file, in a process with no
+ * entity query matches a spoken name against this file, since Swift has no
  * way to open SQLite, and queues what it heard for `processPendingDoses` to
- * record on the next foreground. Two fields an entry, for the reason that file
+ * record. Two fields an entry, for the reason that file
  * gives: anything more is something a stale copy could say wrong.
  *
  * The id is the medication's `medicationKey`. A medication has no row of its

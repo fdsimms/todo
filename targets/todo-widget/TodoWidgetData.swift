@@ -228,8 +228,8 @@ struct WidgetMeal: Codable, Identifiable {
 
 /// One as-needed medication on the Medications widget (`buildWidgetMedications`
 /// in widgetSnapshot.ts). `id` is the medication's key, the same id
-/// LogMedicationIntent's entity carries, so a row's button can build the
-/// entity straight from this.
+/// LogMedicationIntent's entity carries, so the app records a dose the same way
+/// whichever of the two queued it.
 struct WidgetMedication: Codable, Identifiable {
     let id: String
     let name: String

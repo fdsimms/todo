@@ -12,7 +12,7 @@ import type { StartWorkoutInput } from './startWorkout';
  * the app writes into the App Group (`siri_workout_routines.json`), since
  * nothing in the intent's process can open SQLite, and both intents queue what
  * was said (`pending_workout_starts.json`) for `processPendingWorkoutStarts` in
- * widgetSync.ts to start on the next foreground. See docs/arch/workouts.md,
+ * widgetSync.ts to start. See docs/arch/workouts.md,
  * "Phase 6, as built".
  */
 

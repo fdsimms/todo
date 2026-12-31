@@ -18,13 +18,13 @@ import Foundation
 // changes (src/utils/pantryIndex.ts → writePantryIndex in
 // TodoWidgetBridgeModule.swift) and everything here reads only that file.
 //
-// perform() itself keeps the queue-and-open-the-app shape the other two intents
-// use, and for a sharper reason than theirs: marking a row out is not one
+// perform() itself writes to a queue and has the app apply it (`siriCapture`,
+// SiriRequests.swift), rather than doing the work: marking a row out is not one
 // field. `markOutOfMany` clears the box's expiry, frozen and opened stamps,
 // drops the live "Use up X" task the mark answers, and registers the undo
 // entry — then `recordDisposal` records how it went and decides whether to
 // offer the shelf-life correction. None of that is reachable from here.
-// processPendingDisposals() in widgetSync.ts does it on the next foreground.
+// processPendingDisposals() in widgetSync.ts does it.
 private enum PantryIndexStore {
     // Must match the same literals in TodoWidgetBridgeModule.swift, which
     // writes the first and drains the second. Swift top-level `private` is
@@ -70,18 +70,22 @@ private enum PantryIndexStore {
 
     static func append(_ disposal: PendingDisposal) {
         guard let fileURL = fileURL(pendingFileName) else { return }
-        var queued: [PendingDisposal] = []
-        if let data = try? Data(contentsOf: fileURL),
-           let decoded = try? JSONDecoder().decode([PendingDisposal].self, from: data) {
-            queued = decoded
+        // One coordinated write with the app's drain, which can run at any moment
+        // now that these are applied as they are asked for (WatchSession.swift).
+        coordinatedQueueWrite(fileURL) { url in
+            var queued: [PendingDisposal] = []
+            if let data = try? Data(contentsOf: url),
+               let decoded = try? JSONDecoder().decode([PendingDisposal].self, from: data) {
+                queued = decoded
+            }
+            queued.append(disposal)
+            guard let data = try? JSONEncoder().encode(queued) else { return }
+            try? FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try? data.write(to: url, options: .atomic)
         }
-        queued.append(disposal)
-        guard let data = try? JSONEncoder().encode(queued) else { return }
-        try? FileManager.default.createDirectory(
-            at: fileURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try? data.write(to: fileURL, options: .atomic)
     }
 }
 
@@ -178,24 +182,23 @@ enum DisposalOutcomeAppEnum: String, AppEnum {
     ]
 }
 
+@AppIntent(.tool)
 struct MarkDisposedIntent: AppIntent {
     static var title: LocalizedStringResource = "Mark Item Used Up"
-    static var description = IntentDescription("Marks a grocery item as used up or gone bad.")
+    static var description = IntentDescription("Marks a food or household item in the person's pantry or fridge as used up, or as gone bad and thrown out.")
 
-    // Deprecated in iOS 26 in favour of supportedModes below, and kept for the
-    // OS versions before it — the same pair CompleteTaskIntent.swift carries,
-    // for the same reason and with the same carve-out: the doc's warning about
-    // setting this in an app extension doesn't apply to an intent that runs
-    // inside the app, which this one only ever does.
-    static var openAppWhenRun: Bool = true
-
-    @available(iOS 26.0, *)
-    static var supportedModes: IntentModes { .foreground(.immediate) }
-
-    @Parameter(title: "Item", requestValueDialog: IntentDialog("Which item?"))
+    @Parameter(
+        title: "Item",
+        description: "The item in the pantry or fridge, such as bananas",
+        requestValueDialog: IntentDialog("Which item?")
+    )
     var item: PantryItemEntity
 
-    @Parameter(title: "Outcome", default: .usedUp)
+    @Parameter(
+        title: "Outcome",
+        description: "Used up when it was eaten or finished, gone bad when it spoiled or was thrown out",
+        default: .usedUp
+    )
     var outcome: DisposalOutcomeAppEnum
 
     static var parameterSummary: some ParameterSummary {
@@ -208,7 +211,7 @@ struct MarkDisposedIntent: AppIntent {
         self.outcome = outcome
     }
 
-    func perform() async throws -> some IntentResult {
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         PantryIndexStore.append(
             PantryIndexStore.PendingDisposal(
                 id: item.id,
@@ -216,6 +219,10 @@ struct MarkDisposedIntent: AppIntent {
                 outcome: outcome.rawValue
             )
         )
-        return .result()
+        let say = await siriCapture(
+            "disposal",
+            done: "Marked \(item.name) as \(outcome == .usedUp ? "used up" : "gone bad")."
+        )
+        return .result(value: say, dialog: siriDialog(say))
     }
 }

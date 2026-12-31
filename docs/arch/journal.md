@@ -276,8 +276,8 @@ is no "on my birthday": the app doesn't hold the person's own birthday, only oth
 ## Saying a dream or a journal entry to Siri
 
 `LogDreamIntent` ("Log a dream in dundundun") and `LogJournalIntent` ("Write in my journal in
-dundundun") queue `{ text, at, kind }` in one App Group file and the app writes each into its own log
-on the next foreground (`docs/native-targets.md`). A record with no `kind` is a dream. It can only add: nothing reads the journal, and the app
+dundundun") queue `{ text, at, kind }` in one App Group file, and the app writes each into its own log
+as it is said, without coming to the front (`docs/arch/siri.md`). Both need the phone unlocked. A record with no `kind` is a dream. It can only add: nothing reads the journal, and the app
 navigates nowhere, so the Face ID lock is untouched. The queue file holds the words in plain
 text until the app drains it, the same as a task title queued by `AddTaskIntent`. Saying one for
 today answers that day's reminder for that log.

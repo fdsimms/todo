@@ -4,7 +4,7 @@ import AppIntents
 
 // The Medications widget: each as-needed medication with a button that records
 // the last dose again, the home-screen version of the Medications screen's
-// quick button. The button runs LogMedicationIntent (shared into this target
+// quick button. The button runs LogDoseButtonIntent (shared into this target
 // from the bridge module, see plugins/withWidgetExtension.js), which queues the
 // dose and opens the app; the app records it, checks the limit you set and the
 // supply, and writes a fresh snapshot back here.
@@ -131,7 +131,7 @@ struct MedicationRowView: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Button(intent: LogMedicationIntent(medication: MedicationEntity(id: row.id, name: row.name))) {
+            Button(intent: LogDoseButtonIntent(medicationId: row.id, name: row.name)) {
                 ZStack {
                     Circle().fill(palette.accentSubtle)
                     Image(systemName: "plus")

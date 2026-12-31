@@ -9,20 +9,23 @@ import Foundation
 // (src/utils/medicationIndex.ts → writeMedicationIndex in
 // TodoWidgetBridgeModule.swift), since nothing here can open the app's SQLite.
 //
-// perform() queues the dose with the moment it was asked for and opens the
-// app, which records it on the next foreground (processPendingDoses in
-// src/utils/widgetSync.ts). The moment travels with it because "6 hours apart"
-// is measured from when the dose was taken, not from when the app got round
-// to recording it. The app fills in the amount from the last dose recorded,
-// the same as the Medications screen's quick button, and records it through
-// `recordDose`, so a supply that just ran low offers a refill. It asks no limit
-// question: the person already asked for the dose, and a question after the fact
-// can't un-take it (see processPendingDoses). Opening the app is what lets that
-// happen straight away rather than whenever it is next opened. The dialog says
-// what is about to be recorded, since the amount is the app's to fill in.
+// perform() queues the dose with the moment it was asked for, then has the app
+// record it (processPendingDoses in src/utils/widgetSync.ts) and says what was
+// recorded, without opening it (`siriCapture`, SiriRequests.swift). The moment
+// travels with it because "6 hours apart" is measured from when the dose was
+// taken, not from when the app got round to recording it. The app fills in the
+// amount from the last dose recorded, the same as the Medications screen's
+// quick button. It asks no limit question: the person already asked for the
+// dose, and a question after the fact can't un-take it (see
+// processPendingDoses).
+//
+// The Medications widget's button has an intent of its own
+// (LogDoseButtonIntent.swift), which opens the app and appends to the same
+// queue. This one is a Siri tool and compiles only into the app.
 private enum MedicationIndexStore {
     // Must match the same literals in TodoWidgetBridgeModule.swift, which
-    // writes the first and drains the second. File-scoped `private`, so each
+    // writes the first and drains the second, and the queue's in
+    // LogDoseButtonIntent.swift. File-scoped `private`, so each
     // file keeps its own copy, as the rest of this module does.
     static let appGroupID = "group.com.fdsimms.dundundun"
     static let indexFileName = "siri_medication_index.json"
@@ -61,18 +64,22 @@ private enum MedicationIndexStore {
 
     static func append(_ dose: PendingDose) {
         guard let fileURL = fileURL(pendingFileName) else { return }
-        var queued: [PendingDose] = []
-        if let data = try? Data(contentsOf: fileURL),
-           let decoded = try? JSONDecoder().decode([PendingDose].self, from: data) {
-            queued = decoded
+        // One coordinated write with the app's drain, which can run at any moment
+        // now that these are applied as they are asked for (WatchSession.swift).
+        coordinatedQueueWrite(fileURL) { url in
+            var queued: [PendingDose] = []
+            if let data = try? Data(contentsOf: url),
+               let decoded = try? JSONDecoder().decode([PendingDose].self, from: data) {
+                queued = decoded
+            }
+            queued.append(dose)
+            guard let data = try? JSONEncoder().encode(queued) else { return }
+            try? FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try? data.write(to: url, options: .atomic)
         }
-        queued.append(dose)
-        guard let data = try? JSONEncoder().encode(queued) else { return }
-        try? FileManager.default.createDirectory(
-            at: fileURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try? data.write(to: fileURL, options: .atomic)
     }
 }
 
@@ -129,17 +136,20 @@ struct MedicationQuery: EntityStringQuery {
     }
 }
 
+@AppIntent(.tool)
 struct LogMedicationIntent: AppIntent {
     static var title: LocalizedStringResource = "Log a Dose"
-    static var description = IntentDescription("Records a dose of a medication you have recorded before.")
+    static var description = IntentDescription("Records that the person took a dose of a medication they have logged before, in the same amount as last time.")
 
-    // The same pair MarkDisposedIntent carries, for the same reason.
-    static var openAppWhenRun: Bool = true
+    // What somebody takes is behind an unlocked phone, writing it included,
+    // since the answer repeats it.
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @available(iOS 26.0, *)
-    static var supportedModes: IntentModes { .foreground(.immediate) }
-
-    @Parameter(title: "Medication", requestValueDialog: IntentDialog("Which medication?"))
+    @Parameter(
+        title: "Medication",
+        description: "The medication that was taken, by the name the person logged it with",
+        requestValueDialog: IntentDialog("Which medication?")
+    )
     var medication: MedicationEntity
 
     static var parameterSummary: some ParameterSummary {
@@ -148,12 +158,7 @@ struct LogMedicationIntent: AppIntent {
 
     init() {}
 
-    /// For the Medications widget's buttons, which know the medication already.
-    init(medication: MedicationEntity) {
-        self.medication = medication
-    }
-
-    func perform() async throws -> some IntentResult & ProvidesDialog {
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         MedicationIndexStore.append(
             MedicationIndexStore.PendingDose(
                 id: medication.id,
@@ -161,11 +166,7 @@ struct LogMedicationIntent: AppIntent {
                 at: ISO8601DateFormatter().string(from: Date())
             )
         )
-        // ProvidesDialog and IntentDialog(_: LocalizedStringResource) are iOS 16,
-        // and `result(dialog:)` is not throwing or async (Apple's AppIntents docs).
-        // The amount isn't known here (the app repeats the last one), so the line
-        // says that rather than a number.
-        let message: LocalizedStringResource = "Logging \(medication.name), the same amount as last time."
-        return .result(dialog: IntentDialog(message))
+        let say = await siriCapture("dose", done: "Logged \(medication.name).")
+        return .result(value: say, dialog: siriDialog(say))
     }
 }

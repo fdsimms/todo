@@ -104,6 +104,18 @@
  * the time asked for ends with the snapshot write, and the next foreground or
  * background run pushes what this applied.
  *
+ * ## Something said to Siri is the third
+ *
+ * A Siri tool (docs/arch/siri.md) runs inside this app's process, which iOS
+ * starts in the background when it isn't running, and waits for an answer. It
+ * tells JS through the bridge's `onSiriRequest` event, and `runSiriWork` below
+ * takes what is waiting, answers it from the stores (siriRun.ts) and hands the
+ * words back for Siri to say. It is registered at module scope for the watch
+ * handler's reason, and the native side replays an event fired before this
+ * existed. Siri gives up after a few seconds, so this does the least that makes
+ * the answer true: open the stores if nothing has, close yesterday's targets,
+ * answer. Like the watch, no sync here.
+ *
  * ## What it deliberately does not do
  *
  * - **No weather read.** Refreshing the forecast needs a location read, and the
@@ -133,12 +145,15 @@ import { askWatchAboutSyncedDeletes } from './healthWorkoutSync';
 import { runStartupSequence, runStartupStep } from './startup';
 import { timed } from './perfLog';
 import { savePerfRun } from './perfReport';
+import { unopenedReply } from './siriAnswers';
+import { parseSiriRequests } from './siriRequests';
+import { answerSiri } from './siriRun';
 import { catchUpPasses, rebuildNotificationQueue } from './maintenancePasses';
 import { drainWatchQueues, scheduleWidgetSnapshotWrite, writeWidgetSnapshotNow } from './widgetSync';
 import { reloadReaches, reloadReachesSettings, syncReloadScope } from './syncReloadScope';
 import { syncAllOkAgainNotifications } from './okAgainNotification';
 import { syncWorkoutLiveActivityNow } from '../hooks/useWorkoutLiveActivitySync';
-import { widgetBridge } from './widgetBridge';
+import { widgetBridge, type WidgetBridge } from './widgetBridge';
 import { reconcileAppShield } from './appShieldReconcile';
 import { STANDALONE_STORE_LOADS } from './standaloneStores';
 import { useWaniKaniStore } from '../store/useWaniKaniStore';
@@ -417,6 +432,56 @@ try {
 } catch {
   // A build without the native half, or predating the event: the foreground
   // drains in widgetSync.ts still apply the queue.
+}
+
+/**
+ * What `runSiriWork` needs of the bridge. Held from when the listener was
+ * registered rather than asked for again, because `widgetBridge()` answers null
+ * in demo mode and Siri still has to be told that nothing was changed.
+ */
+type SiriBridge = Required<Pick<WidgetBridge, 'takeSiriRequests' | 'replyToSiri'>>;
+
+/**
+ * Answers every Siri request waiting (see "Something said to Siri is the third"
+ * above). A request is answered whatever happens here: Siri is holding for it.
+ */
+export async function runSiriWork(bridge: SiriBridge): Promise<void> {
+  const requests = parseSiriRequests(await bridge.takeSiriRequests());
+  if (requests.length === 0) return;
+  // The scratch database is already open mid-demo, and nothing real may be
+  // written to it or read into it. answerSiri says so.
+  const demo = isDemoModeActive();
+  const opened = demo || runStartupStep('initialize stores', openStoresIfClosed);
+  if (opened && !demo) {
+    // "Log one for water" can be the first thing the phone hears in a day, and
+    // a unit counted before yesterday's target is closed is counted on it.
+    runStartupSequence([
+      ['roll over quotas', () => useTaskStore.getState().rolloverQuotas()],
+      ['sweep overshoot quotas', () => useTaskStore.getState().sweepOvershootQuotas()],
+    ]);
+  }
+  for (const request of requests) {
+    const reply = opened ? await answerSiri(request) : unopenedReply(request);
+    await bridge.replyToSiri(request.id, JSON.stringify(reply));
+  }
+  if (!opened || demo) return;
+  // Both now rather than debounced, as after a watch tap: with the reply given,
+  // iOS may suspend the app before a timer runs.
+  syncWorkoutLiveActivityNow();
+  writeWidgetSnapshotNow();
+}
+
+// Registered at module scope, like the watch handler and for the same reason.
+try {
+  const bridge = widgetBridge();
+  const { takeSiriRequests, replyToSiri } = bridge ?? {};
+  if (takeSiriRequests && replyToSiri) {
+    bridge?.addSiriRequestListener?.(() => {
+      runSiriWork({ takeSiriRequests, replyToSiri }).catch(error => console.error('Answering Siri failed', error));
+    });
+  }
+} catch {
+  // A build without the native half, which has no Siri tools to answer.
 }
 
 /**

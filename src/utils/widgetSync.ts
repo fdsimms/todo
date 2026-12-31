@@ -32,7 +32,7 @@ import { useMedicationStore } from '../store/useMedicationStore';
 import { useFoodLogStore } from '../store/useFoodLogStore';
 import { foodLogTotals } from './foodLog';
 import { buildMedicationIndex, parseQueuedDoses, resolveQueuedDoseName } from './medicationIndex';
-import { repeatDose } from './medicationLog';
+import { formatDose, repeatDose } from './medicationLog';
 import { defaultUsualDose, prefsFor } from './medicationSettings';
 import { recordDose } from './doseRecording';
 import { haptics } from './haptics';
@@ -40,7 +40,21 @@ import { parseQueuedDreams } from './dreamQueue';
 import { parseQueuedFoods } from './foodQueue';
 import { parseShortcutActions } from './shortcutQueue';
 import { useMoodStore } from '../store/useMoodStore';
-import { addWaterAt } from './searchActionRun';
+import { addWaterAt, waterTargetTodayMl, waterTodayMl } from './searchActionRun';
+import { describeWater } from './waterLog';
+import {
+  FOOD_QUEUE_FULL,
+  SAVED_FOOD,
+  SAVED_MOOD,
+  notInPantry,
+  savedDisposal,
+  savedDose,
+  savedGrocery,
+  savedJournal,
+  savedTask,
+  savedWater,
+} from './siriAnswers';
+import type { SiriCapture } from './siriRequests';
 import { glassMl } from './searchActions';
 import { openScreenByName } from '../navigation/openScreen';
 import { usePendingEstimateStore } from '../store/usePendingEstimateStore';
@@ -127,27 +141,32 @@ async function processPendingWidgetCompletions(): Promise<void> {
 
 // Hands off task titles queued by AddTaskIntent (the Action Button / Siri /
 // Shortcuts entry point — see modules/todo-widget-bridge/ios/AddTaskIntent.swift)
-// to the real addTask(), the same drain-on-launch/foreground shape
-// processPendingWidgetCompletions uses above and for the same reason: the
-// intent runs before the RN JS environment is guaranteed to be up, so it can
-// only stash the dictated title. Deliberately silent on arrival: no navigation,
+// to the real addTask(), as Siri says them (`drainForSiri`) and again on every
+// launch and foreground, for a title the app was too slow to be asked about.
+// Deliberately silent on arrival: no navigation,
 // and no question. `dundundun://add?title=…` does the same job and asks first
 // (handleIncomingUrl in deepLinks.ts), since anybody's web page can open a link
 // and only the person's own Siri, Shortcuts and Action Button can run this.
-async function processPendingAddTasks(): Promise<void> {
+//
+// This drain and the five below it answer with what Siri says about the last
+// thing they saved, for `drainForSiri`, or null when they saved nothing. Every
+// other caller ignores it.
+async function processPendingAddTasks(): Promise<string | null> {
   // Same demo-mode reasoning as processPendingWidgetCompletions: a drain is
   // the half that would lose something, so a dictated title queued while demo
   // mode is on just waits for the next real foreground instead.
   const bridge = widgetBridge();
-  if (!bridge) return;
+  if (!bridge) return null;
   try {
     const titles = await bridge.drainPendingAddTasks();
-    if (titles.length === 0) return;
+    if (titles.length === 0) return null;
     const { addTask } = useTaskStore.getState();
     for (const title of titles) addTask({ title });
     haptics.success();
+    return savedTask(titles[titles.length - 1]);
   } catch {
     // A build predating drainPendingAddTasks — no-op.
+    return null;
   }
 }
 
@@ -168,14 +187,16 @@ async function processPendingAddTasks(): Promise<void> {
 // Which rows get the pair, and which are skipped (a name with no row, a row
 // already out of it, a row said twice), is `planQueuedDisposals`' decision,
 // read against the catalog once before anything is written.
-async function processPendingDisposals(): Promise<void> {
+async function processPendingDisposals(): Promise<string | null> {
   const bridge = widgetBridge();
-  if (!bridge) return;
+  if (!bridge) return null;
   try {
     const queued = parseQueuedDisposals(await bridge.drainPendingDisposals());
+    if (queued.length === 0) return null;
     const { items, markOutOfMany, recordDisposal } = useGroceryStore.getState();
     const plan = planQueuedDisposals(queued, items);
-    if (plan.length === 0) return;
+    const last = queued[queued.length - 1];
+    if (plan.length === 0) return notInPantry(last.name);
     for (const { itemId, outcome } of plan) {
       markOutOfMany([itemId], undefined);
       recordDisposal(itemId, outcome);
@@ -186,9 +207,15 @@ async function processPendingDisposals(): Promise<void> {
     // offer, which `recordDisposal` raises for a repeatedly-wasted item and
     // which only `KitchenScreen` and `GroceryItemSheet` mount — left where the
     // app happened to be, it would be a question asked into an empty room.
-    if (useGroceryStore.getState().disposalOffer) resetToKitchen();
+    // Not from the background, where nobody is looking: the app would open on
+    // the Kitchen later for no reason the person could see.
+    if (useGroceryStore.getState().disposalOffer && AppState.currentState === 'active') resetToKitchen();
+    // The last one said may be the one with no row, behind others that had one.
+    const saved = planQueuedDisposals([last], items);
+    return saved.length > 0 ? savedDisposal(last.name, last.outcome) : notInPantry(last.name);
   } catch {
     // A build predating drainPendingDisposals — no-op.
+    return null;
   }
 }
 
@@ -199,21 +226,28 @@ async function processPendingDisposals(): Promise<void> {
 // goes through `recordDose` so the "OK again" notification moves and a supply
 // that just ran low offers a refill. No limit question: the person already
 // asked for it, and asking again after the fact can't un-take a dose.
-async function processPendingDoses(): Promise<void> {
+async function processPendingDoses(): Promise<string | null> {
   const bridge = widgetBridge();
   // Optional on the bridge: a binary built before the intent has no drain.
-  if (!bridge?.drainPendingDoses) return;
+  if (!bridge?.drainPendingDoses) return null;
   try {
     const queued = parseQueuedDoses(await bridge.drainPendingDoses());
-    if (queued.length === 0) return;
+    if (queued.length === 0) return null;
+    let said: string | null = null;
     for (const dose of queued) {
       const { logs, registered, settings } = useMedicationStore.getState();
       const name = resolveQueuedDoseName(dose, logs, registered);
-      recordDose({ ...repeatDose(logs, name, defaultUsualDose(prefsFor(settings, name))), at: dose.at ?? undefined }, { undoable: false });
+      // The refill offer is an alert, so it waits for a dose logged with the
+      // app in front rather than opening over whatever comes up next.
+      const quiet = AppState.currentState !== 'active';
+      const log = recordDose({ ...repeatDose(logs, name, defaultUsualDose(prefsFor(settings, name))), at: dose.at ?? undefined }, { undoable: false, quiet });
+      said = log ? savedDose(log.name, formatDose(log)) : null;
     }
     haptics.success();
+    return said;
   } catch {
     // A build predating drainPendingDoses — no-op.
+    return null;
   }
 }
 
@@ -223,13 +257,13 @@ async function processPendingDoses(): Promise<void> {
 // the journal lock stays closed. Saying one also makes today's reminder for that
 // log read ready, as saving it in the sheet does; the tick stays the person's. Written through the store's own
 // addEntry, which refuses blank text, so a malformed record costs nothing.
-async function processPendingDreams(): Promise<void> {
+async function processPendingDreams(): Promise<string | null> {
   const bridge = widgetBridge();
   // Optional on the bridge: a binary built before the intent has no drain.
-  if (!bridge?.drainPendingDreams) return;
+  if (!bridge?.drainPendingDreams) return null;
   try {
     const queued = parseQueuedDreams(await bridge.drainPendingDreams());
-    if (queued.length === 0) return;
+    if (queued.length === 0) return null;
     const journal = useJournalStore.getState();
     // The store loads with the task store at startup; a drain that beats it
     // would otherwise sort the new row into an empty list.
@@ -238,8 +272,10 @@ async function processPendingDreams(): Promise<void> {
       useJournalStore.getState().addEntry(dream.kind, dream.text, dream.at ?? undefined);
     }
     haptics.success();
+    return savedJournal(queued[queued.length - 1].kind);
   } catch {
     // A build predating drainPendingDreams — no-op.
+    return null;
   }
 }
 
@@ -250,14 +286,15 @@ async function processPendingDreams(): Promise<void> {
 // (`utils/estimateQueue.ts`). The moment Siri was asked travels with the meal, so
 // confirming at bedtime still files it under the lunch it was. Silent on
 // arrival except when the queue is full, because a meal dropped with nothing
-// said is the one outcome an input may not have.
-async function processPendingFoods(): Promise<void> {
+// said is the one outcome an input may not have. `forSiri` leaves that to the
+// answer, which the person is waiting to hear.
+async function processPendingFoods(forSiri = false): Promise<string | null> {
   const bridge = widgetBridge();
   // Optional on the bridge: a binary built before the intent has no drain.
-  if (!bridge?.drainPendingFoods) return;
+  if (!bridge?.drainPendingFoods) return null;
   try {
     const queued = parseQueuedFoods(await bridge.drainPendingFoods());
-    if (queued.length === 0) return;
+    if (queued.length === 0) return null;
     const store = usePendingEstimateStore.getState();
     // Loaded with the task store at startup; a drain that beats it would
     // otherwise sort the new row into an empty list.
@@ -272,19 +309,15 @@ async function processPendingFoods(): Promise<void> {
       });
       if (result === 'full') dropped += 1;
     }
-    if (dropped > 0) {
-      Alert.alert(
-        "Couldn’t save the meal",
-        'The list of meals waiting to be logged is full. Log or remove one on the Food log screen, then say it again.',
-      );
-    } else {
-      haptics.success();
-    }
+    if (dropped === 0) haptics.success();
+    else if (!forSiri) Alert.alert('Couldn’t save the meal', FOOD_QUEUE_FULL);
     // Estimate now if there is a connection; a failure that waiting can fix
     // leaves the meal waiting for "Try now" on the Food log screen.
     void usePendingEstimateStore.getState().drain();
+    return dropped > 0 ? `Couldn’t save the meal. ${FOOD_QUEUE_FULL}` : SAVED_FOOD;
   } catch {
     // A build predating drainPendingFoods — no-op.
+    return null;
   }
 }
 
@@ -295,14 +328,15 @@ async function processPendingFoods(): Promise<void> {
 // under the moment they were asked. A mood with no level opens the mood log to
 // pick one, and Open Screen goes to the last screen asked for, through the same
 // reachability check a link gets.
-async function processPendingShortcutActions(): Promise<void> {
+async function processPendingShortcutActions(): Promise<string | null> {
   const bridge = widgetBridge();
   // Optional on the bridge: a binary built before the intents has no drain.
-  if (!bridge?.drainPendingShortcutActions) return;
+  if (!bridge?.drainPendingShortcutActions) return null;
   try {
     const queued = parseShortcutActions(await bridge.drainPendingShortcutActions());
-    if (queued.length === 0) return;
+    if (queued.length === 0) return null;
     let wrote = false;
+    let said: string | null = null;
     let openMoodLog = false;
     let screen: string | null = null;
     for (const action of queued) {
@@ -310,7 +344,11 @@ async function processPendingShortcutActions(): Promise<void> {
         case 'water': {
           const foodLog = useFoodLogStore.getState();
           if (!foodLog.initialized) foodLog.initialize();
-          addWaterAt(action.glasses * glassMl(useSettingsStore.getState().waterUnit), action.at ?? new Date());
+          const { waterUnit } = useSettingsStore.getState();
+          const ml = action.glasses * glassMl(waterUnit);
+          addWaterAt(ml, action.at ?? new Date());
+          const target = waterTargetTodayMl();
+          said = savedWater(describeWater(ml, waterUnit), describeWater(waterTodayMl(), waterUnit), target === undefined ? null : describeWater(target, waterUnit));
           wrote = true;
           break;
         }
@@ -318,7 +356,10 @@ async function processPendingShortcutActions(): Promise<void> {
           if (action.mood === null) { openMoodLog = true; break; }
           const mood = useMoodStore.getState();
           if (!mood.initialized) mood.initialize();
-          if (useMoodStore.getState().addLog(action.mood, [], null, action.at ?? undefined)) wrote = true;
+          if (useMoodStore.getState().addLog(action.mood, [], null, action.at ?? undefined)) {
+            said = SAVED_MOOD;
+            wrote = true;
+          }
           break;
         }
         case 'grocery': {
@@ -327,6 +368,7 @@ async function processPendingShortcutActions(): Promise<void> {
           // open, which a trip switches to its away list.
           const grocery = useGroceryStore.getState();
           grocery.addByName(action.item, undefined, undefined, { registerUndo: false, listId: grocery.activeListId });
+          said = savedGrocery(action.item);
           wrote = true;
           break;
         }
@@ -338,8 +380,10 @@ async function processPendingShortcutActions(): Promise<void> {
     if (wrote) haptics.success();
     if (openMoodLog) resetToMood(true);
     else if (screen) openScreenByName(screen);
+    return said;
   } catch {
     // A build predating drainPendingShortcutActions — no-op.
+    return null;
   }
 }
 
@@ -666,6 +710,24 @@ function sessionRest(sessionId: string, restId: string | null): RestTimer | null
  */
 export async function drainWatchQueues(handOff: 'app' | 'requeue'): Promise<void> {
   await Promise.all([processQuietWidgetTaps(handOff), processPendingAddTasks()]);
+}
+
+/**
+ * Applies the queue a Siri tool has just written to, and answers with what to
+ * say about it. Null when the queue held nothing: a drain in front (the app
+ * opening, say) got to it first, so it is saved and only the words are missing.
+ */
+export async function drainForSiri(queue: SiriCapture): Promise<string | null> {
+  switch (queue) {
+    case 'task': return processPendingAddTasks();
+    case 'dose': return processPendingDoses();
+    case 'journal': return processPendingDreams();
+    case 'food': return processPendingFoods(true);
+    case 'disposal': return processPendingDisposals();
+    case 'shortcut': return processPendingShortcutActions();
+    // Nothing to say: the workout it starts is on the screen (`tell`, SiriRequests.swift).
+    case 'workout': return processPendingWorkoutStarts().then(() => null);
+  }
 }
 
 /**
@@ -1261,11 +1323,12 @@ export function useWidgetSync(): void {
     });
 
     // Tapping a checkbox in the widget (CompleteTaskIntent, in
-    // TodoTodayWidget.swift), the Action Button (AddTaskIntent) or saying a
-    // disposal to Siri (MarkDisposedIntent) opens the app to apply what it
-    // queued, but if the app was already running in the background this effect
-    // doesn't remount — only a fresh 'active' AppState transition tells us to
-    // drain again. All three drains are safe to call with nothing queued.
+    // TodoTodayWidget.swift) opens the app to apply what it queued, but if the
+    // app was already running in the background this effect doesn't remount —
+    // only a fresh 'active' AppState transition tells us to drain again. What
+    // was said to Siri is usually applied as it is said (`drainForSiri`); this
+    // is what picks up an entry the app didn't answer for in time. Every drain
+    // is safe to call with nothing queued.
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') {
         Promise.all([

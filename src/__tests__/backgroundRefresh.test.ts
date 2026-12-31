@@ -35,16 +35,38 @@ jest.mock('react-native', () => ({
 // before any `const` in this file exists.
 jest.mock('../utils/widgetBridge', () => {
   const watchListeners: (() => void)[] = [];
+  const siri = { listeners: [] as (() => void)[], waiting: '[]', replies: [] as [string, string][] };
   return {
     watchListeners,
+    siri,
     widgetBridge: () => ({
       addWatchQueuedWorkListener: (listener: () => void) => {
         watchListeners.push(listener);
         return { remove: () => {} };
       },
+      addSiriRequestListener: (listener: () => void) => {
+        siri.listeners.push(listener);
+        return { remove: () => {} };
+      },
+      takeSiriRequests: () => {
+        const json = siri.waiting;
+        siri.waiting = '[]';
+        return Promise.resolve(json);
+      },
+      replyToSiri: (id: string, json: string) => {
+        siri.replies.push([id, json]);
+        return Promise.resolve(true);
+      },
     }),
   };
 });
+// What each request does is siriRun.test.ts's; here it's when it runs.
+jest.mock('../utils/siriRun', () => ({
+  answerSiri: async (request: { kind: string }) => {
+    mockCalls.push(`answerSiri:${request.kind}`);
+    return { say: 'Done.' };
+  },
+}));
 
 // Every pass is a store action, and what this file is testing is *which* of
 // them the background run calls and in what order — not what any of them does,
@@ -685,5 +707,64 @@ describe('runWatchWork', () => {
     watchListeners[0]();
     await new Promise(resolve => setImmediate(resolve));
     expect(mockCalls).toEqual(['drainWatchQueues:requeue', 'syncWorkoutLiveActivity', 'writeWidgetSnapshot']);
+  });
+});
+
+// A Siri tool runs in this app's process and waits a few seconds for words to
+// say, so it is answered with no React tree, like a watch tap.
+describe('runSiriWork', () => {
+  const { siri } = jest.requireMock<{
+    siri: { listeners: (() => void)[]; waiting: string; replies: [string, string][] };
+  }>('../utils/widgetBridge');
+  const ask = async (...requests: object[]) => {
+    siri.waiting = JSON.stringify(requests);
+    siri.replies = [];
+    siri.listeners[0]();
+    await new Promise(resolve => setImmediate(resolve));
+    return siri.replies.map(([id, json]) => [id, JSON.parse(json).say]);
+  };
+
+  it('registers one listener when the module loads', () => {
+    expect(siri.listeners).toHaveLength(1);
+  });
+
+  it('opens the stores on a cold launch, closes yesterday’s targets, then answers', async () => {
+    mockSettingsState.initialized = false;
+    mockAppState = 'background';
+    expect(await ask({ id: 'a', kind: 'nextTask' })).toEqual([['a', 'Done.']]);
+    expect(mockCalls).toEqual([
+      'initialize', 'initializeSettings', 'initializeSync', 'loadProjectLocks', 'loadAppGroups',
+      'rolloverQuotas', 'sweepOvershootQuotas',
+      'answerSiri:nextTask',
+      'syncWorkoutLiveActivity', 'writeWidgetSnapshot',
+    ]);
+  });
+
+  it('answers every request waiting, the unreadable ones included', async () => {
+    expect(await ask({ id: 'a', kind: 'nextTask' }, { id: 'b', kind: 'newer' })).toEqual([['a', 'Done.'], ['b', 'Done.']]);
+    expect(mockCalls).toContain('answerSiri:unknown');
+  });
+
+  it('does nothing when another run took the requests first', async () => {
+    expect(await ask()).toEqual([]);
+    expect(mockCalls).toEqual([]);
+  });
+
+  it('still answers in demo mode, and writes nothing', async () => {
+    setDemoModeActive(true);
+    expect(await ask({ id: 'a', kind: 'completeTask', task: 'x' })).toEqual([['a', 'Done.']]);
+    expect(mockCalls).toEqual(['answerSiri:completeTask']);
+  });
+
+  it('answers when the stores won’t open, and only a queued one is called saved', async () => {
+    mockSettingsState.initialized = false;
+    const { initialize } = mockTaskState;
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockTaskState.initialize = () => { throw new Error('locked'); };
+    expect(await ask({ id: 'a', kind: 'nextTask' }, { id: 'b', kind: 'capture', queue: 'dose' }))
+      .toEqual([['a', expect.stringContaining('nothing changed')], ['b', '']]);
+    expect(mockCalls.filter(c => c.startsWith('answerSiri') || c === 'writeWidgetSnapshot')).toEqual([]);
+    mockTaskState.initialize = initialize;
+    error.mockRestore();
   });
 });

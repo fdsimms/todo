@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { navigationRef, runWhenReady, COOK_MODE_ROUTE } from '../navigation/navigationRef';
+import type { CookPlace } from '../utils/cookMode';
 import type { RecipeOverride } from '../types';
 
 /**
@@ -22,8 +23,22 @@ export interface CookModeSetup {
 
 export type CookModeRequest = 'cooked' | 'food';
 
+/**
+ * The page while it is up, for "next step" said to Siri. The place is the
+ * page's own state, so it is asked and moved through the page rather than
+ * copied here, where a second copy could disagree with the step on screen.
+ */
+export interface CookPage {
+  recipeId: string;
+  place: () => CookPlace;
+  /** Moves the page as its own Next or Back would, and answers where that left it. */
+  move: (move: 'next' | 'back') => CookPlace;
+}
+
 interface CookModeState {
   setup: CookModeSetup | null;
+  /** Null whenever the page isn't mounted; `cookPosition.ts` has the place then. */
+  page: CookPage | null;
   /**
    * An end-screen offer for the recipe screen to answer, since the sheet that
    * answers it can't be presented while this page is on top. `ready` flips once
@@ -48,6 +63,7 @@ function onCookPage(): boolean {
 
 export const useCookModeStore = create<CookModeState>((set, get) => ({
   setup: null,
+  page: null,
   request: null,
   open: setup => {
     set({ setup });

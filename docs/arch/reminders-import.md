@@ -15,11 +15,9 @@ code disagree, the code is what ships, so fix the note.
 
 "Hey Siri, remind me to buy milk" lands in the Reminders app; `src/utils/remindersImportSync.ts`
 pulls it into the Inbox and deletes the reminder. This stays the route for plain "remind me"
-capture because it needs no phrase at all: an `AppShortcut` phrase has to be anchored on
-`\(.applicationName)`, and Siri doesn't reliably hear "dundundun". The app does now ship its own
-intents (`AddTaskIntent`, `MarkDisposedIntent` in `modules/todo-widget-bridge/ios/`, see
-`docs/native-targets.md`) for the Action Button, Shortcuts and phrases that name the app; they
-sit beside this rather than replacing it.
+capture because it needs no phrase at all: Siri has to be told the app's name unless dundundun is on
+the screen or has a Live Activity running, and it doesn't reliably hear "dundundun". The app's own
+intents (`docs/arch/siri.md`) sit beside this rather than replacing it.
 
 Three things about `expo-calendar` that nothing in this repo will tell you, each of which cost a
 read of the published tarball. They apply to `expo-calendar/legacy`, which is what the app

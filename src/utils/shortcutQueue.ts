@@ -1,13 +1,13 @@
 import type { MoodLevel } from '../types';
 
 /**
- * What the four Shortcuts actions in `ShortcutActionIntents.swift` queued in
- * the App Group while the app was closed (Log Water, Log Mood, Add to Grocery
+ * What the four intents in `ShortcutActionIntents.swift` queued in
+ * the App Group (Log Water, Log Mood, Add to Grocery
  * List, Open Screen), read back by `processPendingShortcutActions` in
  * `widgetSync.ts`.
  *
  * Defensive on purpose, `parseQueuedFoods`' posture: the file is written by
- * Swift in another process, so anything that does not parse is dropped rather
+ * Swift, so anything that does not parse is dropped rather
  * than thrown, and a drain must never fail a launch.
  */
 export type QueuedShortcutAction =
