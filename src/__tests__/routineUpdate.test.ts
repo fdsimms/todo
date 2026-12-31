@@ -235,12 +235,31 @@ describe('a progression set for this workout alone', () => {
       .filter(c => c.kind === 'progression')).toEqual([]);
   });
 
-  it('does not offer a scheme that came with a rep range of the workout, since the routine would take it without the target', () => {
-    expect(routineChanges({
-      items: routine, sets: asPlanned, kindOf, defaultRestSeconds: 90,
-      progressionOverrides: { bench: 'double' },
-      repTargetOverrides: { bench: { repsMin: 8, repsMax: 12 } },
-    })).toEqual([]);
+  it('offers the rep range with its scheme to an item that names no reps, and writes both', () => {
+    const bare = [item('bench', [t('working', null, null, 50), t('working', null, null, 50)])];
+    const sets = [set('bench', 0, 0, 50, 8), set('bench', 0, 1, 50, 8)];
+    const got = routineChanges({
+      items: bare, sets, kindOf, defaultRestSeconds: 90,
+      progressionOverrides: { bench: 'linear' },
+      repTargetOverrides: { bench: { repsMin: 8, repsMax: 8 } },
+    });
+    expect(describeRoutineChange(got[0], name, 'kg').detail).toBe('From none to Linear with 8 reps.');
+    const next = applyRoutineChanges(bare, got);
+    expect(next[0].progression?.scheme).toBe('linear');
+    expect(next[0].targets.map(x => x.repsMin)).toEqual([8, 8]);
+  });
+
+  it('gives an added exercise the scheme and rep range the workout chose', () => {
+    const bare = [item('bench', BENCH)];
+    const got = routineChanges({
+      items: bare, sets: [...asPlanned.filter(s => s.exerciseId === 'bench'), set('curl', 1, 0, 10, 11)], kindOf, defaultRestSeconds: 90,
+      progressionOverrides: { curl: 'linear' },
+      repTargetOverrides: { curl: { repsMin: 8, repsMax: 8 } },
+    }).filter(c => c.kind === 'add');
+    const added = applyRoutineChanges(bare, got).find(i => i.exerciseId === 'curl')!;
+    expect(added.progression).toEqual({ scheme: 'linear', incrementKg: null });
+    expect(added.targets.map(x => x.repsMin)).toEqual([8]);
+    expect(describeRoutineChange(got[0], name, 'kg').detail).toContain('Progression: Linear.');
   });
 
   it('writes the scheme onto the item when accepted, keeping its increment', () => {

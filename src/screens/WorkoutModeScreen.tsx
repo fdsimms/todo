@@ -2023,6 +2023,7 @@ export function WorkoutModeScreen() {
         visible={repRangeFor !== null && session !== null}
         scheme={repRangeFor?.scheme ?? 'double'}
         initial={(repRangeFor && session?.repTargetOverrides?.[repRangeFor.exerciseId]) || REP_RANGE_DEFAULT}
+        workoutOnly={!!session && !!repRangeFor && progressionHome(session, useWorkoutStore.getState().routines, useWorkoutStore.getState().routineVersions, repRangeFor.exerciseId) === 'workout'}
         onUse={(scheme, range) => { if (repRangeFor) chooseProgression(repRangeFor.exerciseId, scheme, range); }}
         onClose={() => setRepRangeFor(null)}
       />

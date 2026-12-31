@@ -488,21 +488,30 @@ describe('setting a progression from inside the workout', () => {
     expect(schemeOf(s.id)).toBeNull();
   });
 
-  it('keeps a rep range and its scheme on the workout, even for an exercise the routine has', () => {
-    const r = ok(state().addRoutine('Push A', [press]));
+  it('saves a rep range and its scheme to the routine, into each working set', () => {
+    const bare: WorkoutRoutineItem = { ...press, targets: [{ kind: 'warmup', repsMin: null, repsMax: null }, { kind: 'working', repsMin: null, repsMax: null }] };
+    const r = ok(state().addRoutine('Push A', [bare]));
     const s = ok(state().startSession({ routineId: r.id }));
+    expect(state().setExerciseProgression(s.id, 'lib:push-up', 'linear', { repsMin: 8, repsMax: 8 })).toBe(true);
+    const item = state().routines.find(x => x.id === r.id)!.items[0];
+    expect(item.progression?.scheme).toBe('linear');
+    expect(item.targets.map(t => [t.kind, t.repsMin])).toEqual([['warmup', null], ['working', 8]]);
+    expect(state().sessions.find(x => x.id === s.id)).not.toHaveProperty('repTargetOverrides');
+    expect(state().sessions.find(x => x.id === s.id)).not.toHaveProperty('progressionOverrides');
+  });
+
+  it('keeps a rep range and its scheme on a workout with no routine', () => {
+    const s = ok(state().startSession());
     expect(state().setExerciseProgression(s.id, 'lib:push-up', 'double', { repsMin: 8, repsMax: 12 })).toBe(true);
     const live = state().sessions.find(x => x.id === s.id)!;
     expect(live.progressionOverrides).toEqual({ 'lib:push-up': 'double' });
     expect(live.repTargetOverrides).toEqual({ 'lib:push-up': { repsMin: 8, repsMax: 12 } });
-    expect(state().routines.find(x => x.id === r.id)?.items[0].progression).toBeNull();
     reload();
     expect(state().sessions.find(x => x.id === s.id)?.repTargetOverrides).toEqual({ 'lib:push-up': { repsMin: 8, repsMax: 12 } });
   });
 
   it('drops the rep range when another scheme, or none, is chosen', () => {
-    const r = ok(state().addRoutine('Push A', [press]));
-    const s = ok(state().startSession({ routineId: r.id }));
+    const s = ok(state().startSession());
     state().setExerciseProgression(s.id, 'lib:push-up', 'linear', { repsMin: 5, repsMax: 5 });
     expect(state().setExerciseProgression(s.id, 'lib:push-up', 'rpe')).toBe(true);
     expect(state().sessions.find(x => x.id === s.id)).not.toHaveProperty('repTargetOverrides');
