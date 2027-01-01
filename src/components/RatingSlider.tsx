@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, PanResponder, type LayoutChangeEvent } from 're
 import { useColors } from '../theme/ThemeContext';
 import { spacing, radius, font, fontWeight, type Colors } from '../theme';
 import { haptics } from '../utils/haptics';
-import { positionFraction, ratingFromPosition, stepRating } from '../utils/ratingSlider';
+import { positionFraction, ratingFromPosition, sliderGesture, stepRating } from '../utils/ratingSlider';
 import { RATING_MAX } from '../utils/moodLog';
 
 const THUMB = 28;
@@ -22,7 +22,7 @@ interface Props {
    * drawn hollow at `value` until it is touched.
    */
   levelOnly?: string | null;
-  /** True from touch-down to release, so the host can switch its scroll view off for the drag. */
+  /** True while the thumb is being dragged, so the host can switch its scroll view off. */
   onScrubChange?: (scrubbing: boolean) => void;
   /** Held on the label: where the row's own menu opens from. */
   onLabelLongPress?: () => void;
@@ -32,7 +32,9 @@ interface Props {
 /**
  * A 0 to 10 rating, for a symptom the person tracks closely. Whole numbers
  * only, so every position means something they can say aloud, and the same
- * track is a tap target as well as a drag. No library for it: the app has no
+ * track is a tap target as well as a drag. Nothing changes on touch-down: the
+ * page is scrolled over these sliders, so a value lands only once the finger
+ * moves sideways or lifts without moving (`sliderGesture`). No library for it: the app has no
  * slider, and this one is a track, a thumb and a `PanResponder` like the
  * scrub charts (`WeightChart`), which is why it reports `onScrubChange`.
  *
@@ -56,11 +58,13 @@ export function RatingSlider({
   const onScrubRef = useRef(onScrubChange);
   onScrubRef.current = onScrubChange;
   const startX = useRef(0);
+  const gestureRef = useRef<ReturnType<typeof sliderGesture>>('tap');
 
   const emit = (x: number) => {
     const next = ratingFromPosition(x, widthRef.current);
     if (next === valueRef.current && !levelOnlyRef.current) return;
     valueRef.current = next;
+    setTouched(true);
     haptics.tap();
     onChangeRef.current(next);
   };
@@ -68,20 +72,28 @@ export function RatingSlider({
   levelOnlyRef.current = levelOnly;
 
   const responder = useMemo(() => PanResponder.create({
-    // Claimed on touch-down so a tap lands a value and the page can't start
-    // scrolling under a drag; the host's scroll view is off for the scrub.
+    // Claimed on touch-down so a tap can be told from a drag on release. The
+    // page stays free to scroll until the finger has moved sideways.
     onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: () => true,
     onPanResponderGrant: e => {
       startX.current = e.nativeEvent.locationX;
-      setTouched(true);
-      onScrubRef.current?.(true);
-      emit(startX.current);
+      gestureRef.current = 'tap';
     },
-    onPanResponderMove: (_e, g) => emit(startX.current + g.dx),
-    onPanResponderRelease: () => onScrubRef.current?.(false),
+    onPanResponderMove: (_e, g) => {
+      // The first move out of the slop decides, so a scroll that drifts
+      // sideways partway through never picks the thumb up.
+      if (gestureRef.current === 'tap') {
+        gestureRef.current = sliderGesture(g.dx, g.dy);
+        if (gestureRef.current === 'drag') onScrubRef.current?.(true);
+      }
+      if (gestureRef.current === 'drag') emit(startX.current + g.dx);
+    },
+    onPanResponderRelease: () => {
+      if (gestureRef.current === 'tap') emit(startX.current);
+      onScrubRef.current?.(false);
+    },
     onPanResponderTerminate: () => onScrubRef.current?.(false),
-    onPanResponderTerminationRequest: () => false,
+    onPanResponderTerminationRequest: () => gestureRef.current !== 'drag',
   // eslint-disable-next-line react-hooks/exhaustive-deps -- reads everything through refs
   }), []);
 

@@ -545,7 +545,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/quotaUnit.ts` — MAX_TARGET_UNIT_LENGTH, normalizeTargetUnit, formatQuotaProgress, formatQuotaCatchUp, formatQuotaTarget
 - `src/utils/rainUnits.ts` — RainUnit, rainUnitFor, formatRain
 - `src/utils/ranges.ts` — mergeRanges, scoreSubstring, MatchExcerpt, matchExcerpt
-- `src/utils/ratingSlider.ts` — ratingFromPosition, positionFraction, stepRating, restingRatingForSeverity
+- `src/utils/ratingSlider.ts` — ratingFromPosition, SLIDER_SLOP, sliderGesture, positionFraction, stepRating, restingRatingForSeverity
 - `src/utils/reachOutIntent.ts` — ReachOutKind, PendingReachOut, REACH_OUT_PROMPT_WINDOW_MS, serializePendingReachOut, parsePendingReachOut, isReachOutPromptLive, isStampFromEarlierLaunch, reachOutHistoryTitle, reachOutPromptMessage
 - `src/utils/reachOutTasks.ts` — REACH_OUT_DECLINE_DAYS, declineHoldDays, declinedRecently, offerDeclinedRecently, reachOutPersonId, reachOutNamedPeopleIds, catchUpLogIds, CATCH_UP_PROMPT, reachOutTitle, reachOutsHandledRecently, +15 more
 - `src/utils/receiptMatch.ts` — ReceiptMatchConfidence, ReceiptMatch, receiptMatchConfidence, AliasResolver, ReceiptScope, matchReceiptLines, matchReceiptShop, ReceiptCaution, receiptCautionsFor, acceptedByDefault, +5 more

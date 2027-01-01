@@ -1,4 +1,4 @@
-import { positionFraction, ratingFromPosition, restingRatingForSeverity, stepRating } from '../utils/ratingSlider';
+import { positionFraction, ratingFromPosition, restingRatingForSeverity, SLIDER_SLOP, sliderGesture, stepRating } from '../utils/ratingSlider';
 
 describe('ratingFromPosition', () => {
   it('maps a touch along the track to the nearest whole rating', () => {
@@ -17,6 +17,24 @@ describe('ratingFromPosition', () => {
   it('is 0 before the track has been measured, or for a touch with no position', () => {
     expect(ratingFromPosition(50, 0)).toBe(0);
     expect(ratingFromPosition(NaN, 200)).toBe(0);
+  });
+});
+
+describe('sliderGesture', () => {
+  it('is a tap while the finger has barely moved', () => {
+    expect(sliderGesture(0, 0)).toBe('tap');
+    expect(sliderGesture(SLIDER_SLOP, -SLIDER_SLOP)).toBe('tap');
+  });
+
+  it('drags only for a sideways move', () => {
+    expect(sliderGesture(20, 4)).toBe('drag');
+    expect(sliderGesture(-20, -12)).toBe('drag');
+  });
+
+  it('is a scroll for an upward, downward or diagonal move', () => {
+    expect(sliderGesture(3, -20)).toBe('scroll');
+    expect(sliderGesture(8, 30)).toBe('scroll');
+    expect(sliderGesture(15, 15)).toBe('scroll');
   });
 });
 
