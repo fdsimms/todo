@@ -13,6 +13,19 @@ export function ratingFromPosition(x: number, width: number, max: number = RATIN
   return Math.round(fraction * max);
 }
 
+/** How far a finger moves, in points, before a touch on the slider stops being a tap. */
+export const SLIDER_SLOP = 6;
+
+/**
+ * What a touch on the slider has turned out to be, from how far it has moved.
+ * Only a sideways move drags the thumb. Anything else that leaves the slop is
+ * someone scrolling the page over the slider, which must change nothing.
+ */
+export function sliderGesture(dx: number, dy: number): 'tap' | 'drag' | 'scroll' {
+  if (Math.abs(dx) <= SLIDER_SLOP && Math.abs(dy) <= SLIDER_SLOP) return 'tap';
+  return Math.abs(dx) > Math.abs(dy) ? 'drag' : 'scroll';
+}
+
 /** How far along the track (0..1) a rating sits. */
 export function positionFraction(rating: number, max: number = RATING_MAX): number {
   if (!(max > 0)) return 0;
