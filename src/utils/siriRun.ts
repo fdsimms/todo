@@ -41,7 +41,7 @@ import { flattenRecipeIngredients } from './recipeComponents';
 import { waterTargetTodayMl, waterTodayMl } from './searchActionRun';
 import * as say from './siriAnswers';
 import { taskRows } from './namedTaskRows';
-import { matchNames, type NamedRow } from './siriNames';
+import { matchNames } from './siriNames';
 import type { SiriReply, SiriRequest } from './siriRequests';
 import { standingSwapMap } from './standingSwaps';
 import { stepIngredientLines } from './stepIngredients';
