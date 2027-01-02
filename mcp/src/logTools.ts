@@ -353,14 +353,14 @@ function foodRow(e: FoodLogEntry) {
 
 const NOT_IN_HEALTH_YET = 'It is not in Apple Health yet: the phone writes it there the next time the app is opened, if Health writing is on there.';
 
-export function moveFoodEntry(replica: Replica, id: string, at: string) {
+export function moveFoodEntry(replica: Replica, id: string, at: string, slot?: MealSlot | null) {
   const when = atFrom(at)!;
-  const { from, to } = replica.moveFoodEntry(id, when);
+  const { from, to } = replica.moveFoodEntry(id, when, slot);
   return { moved: foodRow(to), fromDay: from.dayKey, note: `It has a new id. ${NOT_IN_HEALTH_YET}` };
 }
 
-export function duplicateFoodEntry(replica: Replica, id: string, at: string | undefined, amount?: { grams?: number; quantity?: string }) {
-  const entry = replica.duplicateFoodEntry(id, atFrom(at) ?? new Date(), amount?.grams !== undefined || amount?.quantity !== undefined ? amount : undefined);
+export function duplicateFoodEntry(replica: Replica, id: string, at: string | undefined, amount?: { grams?: number; quantity?: string }, slot?: MealSlot | null) {
+  const entry = replica.duplicateFoodEntry(id, atFrom(at) ?? new Date(), amount?.grams !== undefined || amount?.quantity !== undefined ? amount : undefined, slot);
   const measured = amount?.grams !== undefined || amount?.quantity !== undefined;
   return {
     logged: { ...foodRow(entry), ...(measured ? { grams: entry.grams ?? undefined, calorieKcal: entry.nutrition.amounts.calorieKcal } : {}) },
