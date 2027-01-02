@@ -33,7 +33,6 @@ import { recipeIndex, sortMealEntries, titleForEntry } from './mealPlan';
 import { resolveQueuedDoseName } from './medicationIndex';
 import { formatDose, medicationKey } from './medicationLog';
 import { limitStatus, prefsFor } from './medicationSettings';
-import { isNegativeTask } from './negativeHabits';
 import { nicknamesOf } from './nicknames';
 import { ovenSetupsFor } from './ovenTemp';
 import { scheduleClockInstant } from './parseTaskInput';
@@ -41,6 +40,7 @@ import { recipeBlanksIn } from './recipeBlanks';
 import { flattenRecipeIngredients } from './recipeComponents';
 import { waterTargetTodayMl, waterTodayMl } from './searchActionRun';
 import * as say from './siriAnswers';
+import { taskRows } from './namedTaskRows';
 import { matchNames, type NamedRow } from './siriNames';
 import type { SiriReply, SiriRequest } from './siriRequests';
 import { standingSwapMap } from './standingSwaps';
@@ -66,27 +66,11 @@ import { tickSet } from './workoutTick';
 
 // ==== tasks ====
 
-type TaskRow = NamedRow & { task: Task };
 
 /**
  * The tasks a name can mean. A locked project's are left out even while the
  * app is unlocked, as they are on the widget: Siri can't ask for Face ID.
  */
-function taskRows(): TaskRow[] {
-  const store = useTaskStore.getState();
-  const onToday = new Set(store.visibleTasks().map(t => t.id));
-  const projects = new Map(useProjectStore.getState().projects.map(p => [p.id, p.title]));
-  return store.tasks
-    .filter(t => !t.completed && !t.archived && !t.parentId && !isNegativeTask(t) && !isProjectLocked(t.projectId))
-    .map(task => ({
-      id: task.id,
-      name: displayTitleFor(task),
-      detail: (task.projectId ? projects.get(task.projectId) : null) ?? task.category,
-      near: onToday.has(task.id),
-      task,
-    }));
-}
-
 function currentTask(id: string): Task | undefined {
   return taskById(useTaskStore.getState().tasks, id);
 }

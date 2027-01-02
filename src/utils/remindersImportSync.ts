@@ -284,7 +284,7 @@ export async function countImportableReminders(
   try {
     const { importable: reminders } = await fetchList(listId);
     const { remindersImportDelete, groceryImportDelete } = useSettingsStore.getState();
-    // Food and events aren't matched against task names.
+    // A list that files no task isn't matched against task names.
     const taken = filesElsewhere(capture?.filing) ? null : takenNames(
       sink,
       capture?.deleteAfterImport ?? (sink === 'grocery' ? groceryImportDelete : remindersImportDelete)
@@ -904,8 +904,8 @@ async function drainOnce(): Promise<ImportOutcome> {
           // fail. The reliable half goes first.
           // Food and events first, since neither is a task. An await, so demo
           // mode is asked again before a fallback task is written.
-          const filedElsewhere = elsewhere
-            && (await fileElsewhere(reminder, target.filing!, now)) === 'done';
+          const sunk = elsewhere ? await fileElsewhere(reminder, target.filing!, now) : null;
+          const filedElsewhere = sunk?.filed === true;
           if (!filedElsewhere && isDemoModeActive()) {
             demoStarted = true;
             break;
@@ -969,6 +969,10 @@ async function drainOnce(): Promise<ImportOutcome> {
               ? captureDraftFields(target.filing, reminderCreatedAt(reminder) ?? now)
               : null;
             const saved = { ...draft, ...scheduled, ...filed };
+            // Why a list couldn't take it, kept with what was said.
+            if (sunk && !sunk.filed && sunk.note) {
+              saved.notes = [saved.notes, sunk.note].filter(Boolean).join('\n');
+            }
             // Another device draining the same list may have imported this
             // one already, under the same id; its task synced in is this one.
             const id = importedTaskId(reminder);

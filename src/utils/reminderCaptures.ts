@@ -57,7 +57,11 @@ function parseFiling(raw: unknown): ReminderCaptureFiling | null {
           : null,
       };
     case 'event':
-      return { kind: 'event' };
+    case 'dose':
+    case 'done':
+    case 'mood':
+    case 'symptom':
+      return { kind: filing.kind };
     case 'project':
       return typeof filing.projectId === 'string' && filing.projectId !== ''
         ? { kind: 'project', projectId: filing.projectId }
@@ -210,7 +214,11 @@ export function captureDraftFields(
     case 'meal':
       return { logMealSlot: filing.slot ?? slotForHour(createdAt.getHours()) };
     case 'event':
-      // Only reached when it couldn't go on the calendar: a plain Inbox task.
+    case 'dose':
+    case 'done':
+    case 'mood':
+    case 'symptom':
+      // Only reached when the list couldn't take it: a plain Inbox task.
       return {};
     case 'project':
       return { projectId: filing.projectId };
@@ -242,6 +250,10 @@ export function liveFiling(filing: ReminderCaptureFiling, targets: FilingTargets
   switch (filing.kind) {
     case 'meal':
     case 'event':
+    case 'dose':
+    case 'done':
+    case 'mood':
+    case 'symptom':
       return filing;
     case 'project':
       return has(targets.projectIds, filing.projectId) ? filing : null;
@@ -272,6 +284,14 @@ export function describeReminderCaptureFiling(
         : 'Food log, meal from the time of day';
     case 'event':
       return 'Calendar';
+    case 'dose':
+      return 'Medications';
+    case 'done':
+      return 'Check off tasks';
+    case 'mood':
+      return 'Mood log';
+    case 'symptom':
+      return 'Symptoms';
     case 'project':
       return names.projectName
         ? `Project: ${names.projectName}`

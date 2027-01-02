@@ -73,10 +73,23 @@ type FilingKind = ReminderCaptureFiling['kind'];
 const FILING_OPTIONS: { value: FilingKind; label: string }[] = [
   { value: 'meal', label: 'Food log' },
   { value: 'event', label: 'Calendar' },
+  { value: 'dose', label: 'Medications' },
+  { value: 'done', label: 'Check off' },
+  { value: 'mood', label: 'Mood' },
+  { value: 'symptom', label: 'Symptoms' },
   { value: 'project', label: 'Project' },
   { value: 'category', label: 'Category' },
   { value: 'tag', label: 'Tag' },
 ];
+
+/** Under the picker: what to say into a list that doesn't file a task, and where the rest goes. */
+const LIST_HELP: Partial<Record<FilingKind, string>> = {
+  event: '“Dentist Friday at 3” goes on your calendar the next time dundundun opens. One with no day or time goes to your Inbox.',
+  dose: '“Ibuprofen” repeats your last dose. A new medication needs an amount, as in “melatonin 3 mg”, or it goes to your Inbox.',
+  done: '“Laundry” checks off your open task by that name. If none or several match, it goes to your Inbox.',
+  mood: 'Say very low, low, OK, good, very good, or 1 to 5. Anything after that is saved as the note.',
+  symptom: 'Say how bad it is, as in “severe headache” or “nausea 4”. Without that, it goes to your Inbox.',
+};
 
 /**
  * The four meals, as a clean 2×2 grid.
@@ -335,12 +348,9 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
               }))}
             />
 
-            {capture.filing.kind === 'event' && (
+            {capture.filing.kind in LIST_HELP && (
               <View style={styles.block}>
-                <HelpText style={styles.hint}>
-                  “Dentist Friday at 3” goes on your calendar the next time dundundun opens.
-                  One with no day or time goes to your Inbox.
-                </HelpText>
+                <HelpText style={styles.hint}>{LIST_HELP[capture.filing.kind]!}</HelpText>
               </View>
             )}
 
@@ -500,7 +510,7 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
       titleMaxLength={CAPTURE_TITLE_MAX_LENGTH}
       emptyIcon="mic-outline"
       emptyTitle="No capture lists"
-      emptySubtitle="Add one to send an Apple Reminders list into your food log, calendar, a project, a category or a tag."
+      emptySubtitle="Add one to send an Apple Reminders list into a log, your calendar, a project and more."
     />
   );
 }
@@ -523,6 +533,14 @@ function destinationPhrase(
       return 'your food log, to confirm there';
     case 'event':
       return 'your calendar';
+    case 'dose':
+      return 'your medication log';
+    case 'done':
+      return 'your tasks as check-offs';
+    case 'mood':
+      return 'your mood log';
+    case 'symptom':
+      return 'your symptom log';
     case 'project': {
       const name = lookup.projects.find(p => p.id === filing.projectId)?.title;
       return name ? `the “${name}” project` : 'your Inbox, because its project was deleted';
@@ -568,7 +586,12 @@ function defaultFiling(
 ): ReminderCaptureFiling {
   switch (kind) {
     case 'meal': return { kind: 'meal', slot: null };
-    case 'event': return { kind: 'event' };
+    case 'event':
+    case 'dose':
+    case 'done':
+    case 'mood':
+    case 'symptom':
+      return { kind };
     case 'project': return { kind: 'project', projectId: lookup.projectOptions[0]?.id ?? '' };
     case 'category': return { kind: 'category', category: lookup.categories[0]?.name ?? '' };
     case 'tag': return { kind: 'tag', tag: lookup.tagRegistry[0] ?? '' };

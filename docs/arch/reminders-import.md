@@ -174,7 +174,7 @@ Food list."
 **A project, category or tag capture files a task.** What it adds is a `filing` on the `DrainTarget`,
 which becomes `Partial<TaskDraft>` (`captureDraftFields`) spread onto the draft the drain already builds.
 
-**Food and events go elsewhere** (`reminderCaptureSinks.ts`; the owner's choice, 2 January 2027). Before
+**The other lists go elsewhere** (`reminderCaptureSinks.ts`; the owner's choice, 2 January 2027). Before
 that every capture filed a task, and a food list's task offered to log the meal when checked off.
 
 - **Food joins the meals waiting on the Food log** (`usePendingEstimateStore`, the path Siri's own food
@@ -183,8 +183,16 @@ that every capture filed a task, and a food list's task offered to log the meal 
 - **An event goes on the calendar at the next drain**, read by `parseQuickEvent` as of when the reminder
   was made, so "tomorrow" means the day after it was said. Turned down: holding it in the Inbox to review.
   A day with no time is all day.
-- **Either one that can't be taken files an Inbox task instead** (no key or the feature off, a full queue,
-  no day or time, a failed save), so the reminder is never deleted with nothing to show for it.
+- **Medications** record a dose for a name already recorded, matched exactly, or any name with an amount
+  said (quick add's rule for "took …").
+- **Check off** ticks the one open task the name means, matched by Siri's `matchNames`. A task Siri
+  wouldn't tick from outside the app isn't ticked here either.
+- **Mood** takes one of the five levels or 1 to 5. **Symptoms** need a severity said for each one (the
+  owner's choice, 2 January 2027, over reusing the last one or defaulting to mild).
+- **Doses, moods and symptoms carry a derived id** (`spawnSeed.reminderLog`), so two devices draining one
+  list write one row.
+- **Whatever a list can't take files an Inbox task instead**, with why in its notes where that helps, so
+  the reminder is never deleted with nothing to show for it.
 - **An event already on the calendar with that title and start isn't written again.** An event has no
   derived id, unlike an imported task.
 - **Calendar access is asked for when the list is confirmed**, not by a drain at launch.

@@ -652,7 +652,7 @@ export function RemindersCaptureSettings() {
             icon="mic-outline"
             iconColor={colors.accent}
             label="Capture lists"
-            hint="Send other Reminders lists to your food log, calendar, a project, a category or a tag."
+            hint="Send other Reminders lists to your logs, calendar, tasks and more."
             value={captureSummary}
             chevron
             onPress={() => { setImportResult(null); setCapturesOpen(true); }}

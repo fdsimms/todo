@@ -31,7 +31,7 @@ const mockCalendar = {
 };
 jest.mock('expo-calendar/legacy', () => mockCalendar);
 
-// Food and events lists are handled in their own file, with its own tests.
+// Lists that file no task are handled in their own file, with its own tests.
 const mockFileElsewhere = jest.fn();
 const mockEstimateQueued = jest.fn();
 jest.mock('../utils/reminderCaptureSinks', () => ({
@@ -1543,7 +1543,7 @@ describe('importReminders — capture lists', () => {
   beforeEach(() => {
     mockCalendar.getCalendarsAsync.mockResolvedValue([LIST, FOOD_LIST]);
     // The fallback path, unless a case says otherwise.
-    mockFileElsewhere.mockResolvedValue('task');
+    mockFileElsewhere.mockResolvedValue({ filed: false });
   });
 
   it.each([{ kind: 'meal', slot: null }, { kind: 'event' }])(
@@ -1552,7 +1552,7 @@ describe('importReminders — capture lists', () => {
       mockSettings.remindersImportEnabled = false;
       mockSettings.reminderCaptures = [foodCapture({ filing })];
       mockCalendar.getRemindersAsync.mockResolvedValue([reminder('a', { title: 'Porridge' })]);
-      mockFileElsewhere.mockResolvedValue('done');
+      mockFileElsewhere.mockResolvedValue({ filed: true });
 
       const outcome = await freshSync().importReminders();
 
@@ -1561,6 +1561,17 @@ describe('importReminders — capture lists', () => {
       expect(mockCalendar.deleteReminderAsync).toHaveBeenCalledWith('a');
     },
   );
+
+  it('keeps why a list could not take it on the Inbox task', async () => {
+    mockSettings.remindersImportEnabled = false;
+    mockSettings.reminderCaptures = [foodCapture({ filing: { kind: 'meal', slot: null } })];
+    mockCalendar.getRemindersAsync.mockResolvedValue([reminder('a', { title: 'Soup' })]);
+    mockFileElsewhere.mockResolvedValue({ filed: false, note: 'Why not.' });
+
+    await freshSync().importReminders();
+
+    expect(mockAddTask.mock.calls[0][0].notes).toBe('Why not.');
+  });
 
   it('files a dictated food as a task carrying the meal offer when it cannot be estimated', async () => {
     mockSettings.remindersImportEnabled = false;

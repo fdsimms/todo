@@ -70,6 +70,8 @@ interface MoodStore extends UndoHistoryActions {
     contextTags?: string[],
     /** How it felt against the previous entry, when the person said. */
     change?: MoodChange | null,
+    /** A derived id, for an entry recorded unattended (`spawnSeed.reminderLog`). */
+    id?: string,
   ) => MoodLog | null;
   updateLog: (id: string, patch: MoodLogPatch) => void;
   removeLog: (id: string) => void;
@@ -107,7 +109,7 @@ export const useMoodStore = create<MoodStore>((set, get) => ({
     set(state => keepUnchanged(state, { logs: dbGetAllMoodLogs(), initialized: true }));
   },
 
-  addLog(mood, symptoms, note = null, at, contextTags = [], change = null) {
+  addLog(mood, symptoms, note = null, at, contextTags = [], change = null, id) {
     const cleaned = cleanSymptoms(symptoms);
     const cleanedTags = cleanContextTags(contextTags);
     const trimmedNote = note?.trim() || null;
@@ -119,7 +121,7 @@ export const useMoodStore = create<MoodStore>((set, get) => ({
 
     const when = at ?? new Date();
     const log: MoodLog = {
-      id: generateId(),
+      id: id ?? generateId(),
       loggedAt: when.toISOString(),
       // getCurrentDayStart for the common case, so the default path is the one
       // CLAUDE.md's grace-window rule names; getDayStart for a backdated

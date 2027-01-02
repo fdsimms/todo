@@ -341,8 +341,8 @@ export interface EventTaskRule extends RuleTaskEstimate, RuleTaskCategory, RuleT
  * task filed", which is a field on a draft the drain already builds.
  *
  * It is deliberately not a list of *app areas*. A destination has to be one a
- * dictated sentence is a complete record for: a task, a calendar event, or a
- * meal waiting to be confirmed. A `FoodLogEntry` refuses to exist without a
+ * dictated sentence is a complete record for. Whatever a list can't take lands
+ * in the Inbox. A `FoodLogEntry` refuses to exist without a
  * nutrition figure (`useFoodLogStore.addEntry`), so `meal` never writes one
  * directly. See `docs/arch/reminders-import.md`.
  */
@@ -365,6 +365,14 @@ export type ReminderCaptureFiling =
    * or time lands in the Inbox.
    */
   | { kind: 'event' }
+  /** Records a dose, for a medication already recorded or with an amount said. */
+  | { kind: 'dose' }
+  /** Checks off the one open task by that name. */
+  | { kind: 'done' }
+  /** Logs a mood said as one of the five levels or 1 to 5. */
+  | { kind: 'mood' }
+  /** Logs symptoms, each with a severity said. */
+  | { kind: 'symptom' }
   /** Lands in a project — meant for a running list of undated tasks. */
   | { kind: 'project'; projectId: string }
   /** Lands in a task category. */
