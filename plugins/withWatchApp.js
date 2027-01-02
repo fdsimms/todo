@@ -123,9 +123,10 @@ ${body}
 //   `audio` under UIBackgroundModes, not a WKBackgroundModes value
 //   (…/uibackgroundmodes.json, …/xcode/configuring-background-execution-modes.json).
 //   Nothing in the app plays sound.
-// GENERATE_INFOPLIST_FILE is also on (see below), so anything Xcode's own
-// watch template would add that isn't listed here is still generated, and
-// what is listed here wins.
+// GENERATE_INFOPLIST_FILE stays off, as on every other target. With it on, the
+// built app took CFBundleVersion from CURRENT_PROJECT_VERSION (1) instead of
+// the build number EAS writes into this file, and Xcode warned that it didn't
+// match the complication's. So every key the app needs is listed here.
 const WATCH_HEALTH_SHARE_USAGE =
   'dundundun reads your heart rate and active energy while your watch runs a workout, to show your heart rate on the watch. Nothing is sent anywhere.';
 const WATCH_HEALTH_UPDATE_USAGE =
@@ -228,7 +229,6 @@ const withWatchApp = config => {
       entitlements: watchAppEntitlements(),
       extraBuildSettings: {
         ASSETCATALOG_COMPILER_APPICON_NAME: 'AppIcon',
-        GENERATE_INFOPLIST_FILE: 'YES',
       },
     });
 
