@@ -1682,9 +1682,9 @@ export interface Replica {
    * the entry is in Apple Health, whose sample only the phone can retract, and
    * for a water entry, which `logWater` steps a day at a time.
    */
-  moveFoodEntry(id: string, at: Date): { from: FoodLogEntry; to: FoodLogEntry };
+  moveFoodEntry(id: string, at: Date, slot?: MealSlot | null): { from: FoodLogEntry; to: FoodLogEntry };
   /** Log a copy of an entry at another moment, as `duplicateEntry`: a new meal, not tied to a planned one. */
-  duplicateFoodEntry(id: string, at: Date, amount?: FoodAmount): FoodLogEntry;
+  duplicateFoodEntry(id: string, at: Date, amount?: FoodAmount, slot?: MealSlot | null): FoodLogEntry;
   /** Saved meals: several foods logged together under a name, newest first. */
   savedMeals(): SavedMeal[];
   /**
@@ -2941,6 +2941,11 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
     if (!entry) throw new Error(`No food entry with id ${id}.`);
     if (water.isWaterEntry(entry)) throw new Error('Water is one entry a day, stepped up a glass at a time. Use log_water for the other day instead.');
     return entry;
+  }
+
+  /** The entry under another meal: left out keeps its own, null files it under none. */
+  function inMeal(entry: FoodLogEntry, slot: MealSlot | null | undefined): FoodLogEntry {
+    return slot === undefined ? entry : { ...entry, slot };
   }
 
   /** The entry written at another moment, from the drafts the app's `moveEntry` and `duplicateEntry` log. */
@@ -6346,7 +6351,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       return updated;
     },
 
-    moveFoodEntry(id: string, at: Date): { from: FoodLogEntry; to: FoodLogEntry } {
+    moveFoodEntry(id: string, at: Date, slot?: MealSlot | null): { from: FoodLogEntry; to: FoodLogEntry } {
       const entry = foodEntryToCopy(id);
       if (entry.healthSampleIds.length > 0) {
         throw new Error('That entry is in Apple Health, and moving it means taking the old sample back out, which only the phone can do. Move it in the app.');
@@ -6357,7 +6362,7 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
         // Before the new row is in, so each step reads the day's total as it
         // stands at that step.
         moveWaterTargets(entry.dayKey, -waterOf(entry));
-        moved = insertFoodAgain('move', entry, at);
+        moved = insertFoodAgain('move', inMeal(entry, slot), at);
         // Its "How do you feel?" question goes with it. The phone's notification
         // is named by the question's own id, so it still arrives.
         const { id: sourceId, dayKey } = moved;
@@ -6368,12 +6373,12 @@ export function openReplica(path = process.env.TODO_DB_PATH ?? 'todo.db'): Repli
       return { from: entry, to: moved! };
     },
 
-    duplicateFoodEntry(id: string, at: Date, amount?: FoodAmount): FoodLogEntry {
+    duplicateFoodEntry(id: string, at: Date, amount?: FoodAmount, slot?: MealSlot | null): FoodLogEntry {
       const entry = foodEntryToCopy(id);
       // The copy is a new row, so Health and the original's samples are not in
       // play; only the figures change, re-measured as an edit would.
       const copy = amount ? { ...entry, ...remeasuredFields(entry, foodAmountText(amount)) } : entry;
-      return insertFoodAgain('copy', copy, at);
+      return insertFoodAgain('copy', inMeal(copy, slot), at);
     },
 
     savedMeals(): SavedMeal[] {

@@ -236,6 +236,10 @@ describe('the preview lines a write produces', () => {
       .toEqual(['Create the recipe "Toast" (1 ingredient, 0 steps)']);
   });
 
+  it('describePatch leaves out the apply flag a write is run with', () => {
+    expect(describePatch({ slot: 'snack', apply: true }, { slot: 'breakfast' })).toBe('slot from "breakfast" to "snack"');
+  });
+
   it('describePatch shows short values against the old ones, and only names long text', () => {
     expect(describePatch({ name: 'B', ingredients: [1, 2, 3], notes: 'x'.repeat(60), emoji: null }, { name: 'A', ingredients: [1] }))
       .toBe('name from "A" to "B"; ingredients from 1 to 3; notes changed; emoji cleared');
