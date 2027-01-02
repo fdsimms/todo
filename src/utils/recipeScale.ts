@@ -290,7 +290,7 @@ export function normalizeScale(factor: number | null | undefined): number {
  * factor typed as a target servings count ("makes 8, I need 3") is rarely one
  * of the presets — 3/8 is a real factor this app now produces, not just
  * 0.5/1.5/2/3 — and it deserves the same exact-fraction treatment a quantity
- * gets rather than degrading to "0.38×". The ½ glyph is kept as a special case
+ * gets rather than degrading to "0.38×". The ½ and ¼ glyphs are special cases
  * purely to match the chip glyphs the presets already render.
  */
 export function formatScale(factor: number): string {
@@ -299,6 +299,7 @@ export function formatScale(factor: number): string {
   const rendered = formatQuantityAmount(normalized);
   const half = /^(\d*)\s*1\/2$/.exec(rendered);
   if (half) return `${half[1]}½×`;
+  if (rendered === '1/4') return '¼×';
   return `${rendered}×`;
 }
 
