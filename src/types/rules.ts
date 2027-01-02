@@ -340,18 +340,18 @@ export interface EventTaskRule extends RuleTaskEstimate, RuleTaskCategory, RuleT
  * "what row does a dictated sentence become"; these answer only "how is that
  * task filed", which is a field on a draft the drain already builds.
  *
- * It is deliberately not a list of *app areas*. A dictated title is a complete
- * record for a task and for a grocery row, and for nothing else in this app —
- * a `FoodLogEntry` refuses to exist without a nutrition figure
- * (`useFoodLogStore.addEntry`), a weight has no table at all, a mood is a
- * number. So `meal` below does not write to the food log: it stamps
- * `logMealSlot` and lets the tick raise the offer that field already exists to
- * raise. See `docs/arch/reminders-import.md`.
+ * It is deliberately not a list of *app areas*. A destination has to be one a
+ * dictated sentence is a complete record for. Whatever a list can't take lands
+ * in the Inbox. A `FoodLogEntry` refuses to exist without a
+ * nutrition figure (`useFoodLogStore.addEntry`), so `meal` never writes one
+ * directly. See `docs/arch/reminders-import.md`.
  */
 export type ReminderCaptureFiling =
   /**
-   * Lands in the Inbox carrying `Task.logMealSlot`, so ticking it offers the
-   * food log's own manual-entry sheet prefilled with the dictated words.
+   * Joins the meals waiting on the Food log, to be estimated and then
+   * confirmed there. With no way to estimate (no key, or the feature off) it
+   * lands in the Inbox carrying `Task.logMealSlot` instead, so ticking it
+   * offers the food log's own manual-entry sheet.
    *
    * The slot is derived from when the reminder was *created* rather than being
    * fixed per list, so one "Food" list serves every meal of the day: dictate at
@@ -360,6 +360,19 @@ export type ReminderCaptureFiling =
    * that.
    */
   | { kind: 'meal'; slot: MealSlot | null }
+  /**
+   * Goes on the calendar, read like a quick add event line. One naming no day
+   * or time lands in the Inbox.
+   */
+  | { kind: 'event' }
+  /** Records a dose, for a medication already recorded or with an amount said. */
+  | { kind: 'dose' }
+  /** Checks off the one open task by that name. */
+  | { kind: 'done' }
+  /** Logs a mood said as one of the five levels or 1 to 5. */
+  | { kind: 'mood' }
+  /** Logs symptoms, each with a severity said. */
+  | { kind: 'symptom' }
   /** Lands in a project — meant for a running list of undated tasks. */
   | { kind: 'project'; projectId: string }
   /** Lands in a task category. */

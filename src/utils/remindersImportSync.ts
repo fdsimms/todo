@@ -45,6 +45,7 @@ import {
 import { useCategoryStore } from '../store/useCategoryStore';
 import { useProjectStore } from '../store/useProjectStore';
 import { captureDraftFields, drainableReminderCaptures, liveFiling } from './reminderCaptures';
+import { estimateQueuedMeals, fileElsewhere, filesElsewhere } from './reminderCaptureSinks';
 import type { ReminderCaptureFiling } from '../types';
 
 /**
@@ -275,15 +276,18 @@ export async function listReminderLists(): Promise<ReminderList[]> {
  */
 export async function countImportableReminders(
   listId: string,
-  sink: Sink = 'task'
+  sink: Sink = 'task',
+  /** A capture's own setting and filing; the two fixed legs read theirs. */
+  capture?: { deleteAfterImport: boolean; filing: ReminderCaptureFiling }
 ): Promise<number | null> {
   if (Platform.OS !== 'ios') return null;
   try {
     const { importable: reminders } = await fetchList(listId);
     const { remindersImportDelete, groceryImportDelete } = useSettingsStore.getState();
-    const taken = takenNames(
+    // A list that files no task isn't matched against task names.
+    const taken = filesElsewhere(capture?.filing) ? null : takenNames(
       sink,
-      sink === 'grocery' ? groceryImportDelete : remindersImportDelete
+      capture?.deleteAfterImport ?? (sink === 'grocery' ? groceryImportDelete : remindersImportDelete)
     );
     if (!taken) return reminders.length;
     const now = new Date();
@@ -852,7 +856,8 @@ async function drainOnce(): Promise<ImportOutcome> {
       const { importable: reminders, present } = await fetchList(target.listId);
 
       // Null whenever reminders are being deleted — see takenNames.
-      const taken = takenNames(target.sink, target.deleteAfterImport);
+      const elsewhere = filesElsewhere(target.filing);
+      const taken = elsewhere ? null : takenNames(target.sink, target.deleteAfterImport);
 
       // What this pass decided about, folded into the durable record below.
       // Written in a finally so a throw part-way through a batch still records
@@ -868,7 +873,7 @@ async function drainOnce(): Promise<ImportOutcome> {
           // Checked again per reminder, since the list read and each delete
           // await: demo can start during either, and a row written after that
           // lands in the throwaway database while its reminder is deleted for
-          // real. Everything from here to the delete is synchronous.
+          // real.
           if (isDemoModeActive()) {
             demoStarted = true;
             break;
@@ -897,7 +902,18 @@ async function drainOnce(): Promise<ImportOutcome> {
           // it has either thrown or committed by the time we get here; the delete
           // is async EventKit against an iCloud-backed store and can genuinely
           // fail. The reliable half goes first.
-          if (target.sink === 'grocery') {
+          // Food and events first, since neither is a task. An await, so demo
+          // mode is asked again before a fallback task is written.
+          const sunk = elsewhere ? await fileElsewhere(reminder, target.filing!, now) : null;
+          const filedElsewhere = sunk?.filed === true;
+          if (!filedElsewhere && isDemoModeActive()) {
+            demoStarted = true;
+            break;
+          }
+
+          if (filedElsewhere) {
+            // Nothing more to create.
+          } else if (target.sink === 'grocery') {
             // draftFromReminder already guarantees a non-empty title; skipping
             // rather than passing '' through keeps that contract explicit, and
             // leaves the reminder in place rather than deleting it for a row we
@@ -953,6 +969,10 @@ async function drainOnce(): Promise<ImportOutcome> {
               ? captureDraftFields(target.filing, reminderCreatedAt(reminder) ?? now)
               : null;
             const saved = { ...draft, ...scheduled, ...filed };
+            // Why a list couldn't take it, kept with what was said.
+            if (sunk && !sunk.filed && sunk.note) {
+              saved.notes = [saved.notes, sunk.note].filter(Boolean).join('\n');
+            }
             // Another device draining the same list may have imported this
             // one already, under the same id; its task synced in is this one.
             const id = importedTaskId(reminder);
@@ -986,6 +1006,7 @@ async function drainOnce(): Promise<ImportOutcome> {
     }
 
     if (demoStarted) return NOTHING('off');
+    if (targets.some(t => t.filing?.kind === 'meal')) estimateQueuedMeals();
     if (imported === 0) {
       if (!sawList) return NOTHING('list-missing');
       if (!sawWritableList) return NOTHING('list-readonly');
@@ -1086,7 +1107,8 @@ export function useRemindersImportSync(): void {
         state.groceryImportEnabled !== prev.groceryImportEnabled ||
         state.groceryImportListId !== prev.groceryImportListId ||
         state.groceryImportConfirmedListId !== prev.groceryImportConfirmedListId ||
-        state.groceryImportTwoWay !== prev.groceryImportTwoWay
+        state.groceryImportTwoWay !== prev.groceryImportTwoWay ||
+        state.reminderCaptures !== prev.reminderCaptures
       ) {
         importReminders();
       }

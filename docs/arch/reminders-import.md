@@ -171,27 +171,38 @@ are about to be thrown away.
 its own: a meal, a project, a category, a tag. "Hey Siri, add grilled cheese with mozzarella to my
 Food list."
 
-**Every capture files a task, and that is the whole reason this was small rather than a rewrite.**
-`Sink` is still `'task' | 'grocery'`; what a capture adds is a `filing` on the `DrainTarget`, which
-becomes `Partial<TaskDraft>` (`captureDraftFields`) spread onto the draft the drain already builds.
-Nothing that destroys the user's reminders was touched, and `takenNames`,
-`isReminderAlreadyPresent` and the create branch needed no new arm.
+**A project, category or tag capture files a task.** What it adds is a `filing` on the `DrainTarget`,
+which becomes `Partial<TaskDraft>` (`captureDraftFields`) spread onto the draft the drain already builds.
 
-**The obvious design was a list of app *areas*, and it is not available.** A dictated title is a
-complete record for a task and for a grocery row and for nothing else here. A `FoodLogEntry` refuses
-to exist without at least one nutrition figure (`addEntry` in `useFoodLogStore.ts`, and the panel is
-non-nullable on that type where it is nullable on `GroceryItem`/`ItemProduct`/`Recipe`), a weight has
-no table at all, a mood is a number. So the food arm does **not** write to the food log: it stamps
-`Task.logMealSlot`, and ticking the task raises the food log's own manual-entry sheet, prefilled,
-which is what that field already existed to do.
+**The other lists go elsewhere** (`reminderCaptureSinks.ts`; the owner's choice, 2 January 2027). Before
+that every capture filed a task, and a food list's task offered to log the meal when checked off.
 
-That refusal is worth keeping rather than re-deriving, because the entry-shaped version fails
-quietly in two directions at once. `foodDayInputs` states a nutrient for a day only when *every*
-entry that day states it (`nutritionStats.ts`), so one figure-less row silently drops the whole day
-out of every nutrient average and out of `foodMoodContrasts` — while `labels` still carries the
-food, so `symptomFoodContrasts` counts it as a day the person ate the thing. The comment that read
-"somebody typed it, so a day carrying one is a day they were using the app"
-(`moodInsights.ts`) is the premise an unconfirmed dictation breaks.
+- **Food joins the meals waiting on the Food log** (`usePendingEstimateStore`, the path Siri's own food
+  logging takes), to be estimated and confirmed with a tap. Turned down: writing the estimate straight
+  into the log, since no food figure is saved unconfirmed (`estimateQueue.ts`). The queue is device-local.
+- **An event goes on the calendar at the next drain**, read by `parseQuickEvent` as of when the reminder
+  was made, so "tomorrow" means the day after it was said. Turned down: holding it in the Inbox to review.
+  A day with no time is all day.
+- **Medications** record a dose for a name already recorded, matched exactly, or any name with an amount
+  said (quick add's rule for "took …").
+- **Check off** ticks the one open task the name means, matched by Siri's `matchNames`. A task Siri
+  wouldn't tick from outside the app isn't ticked here either.
+- **Mood** takes one of the five levels or 1 to 5. **Symptoms** need a severity said for each one (the
+  owner's choice, 2 January 2027, over reusing the last one or defaulting to mild).
+- **Doses, moods and symptoms carry a derived id** (`spawnSeed.reminderLog`), so two devices draining one
+  list write one row.
+- **Whatever a list can't take files an Inbox task instead**, with why in its notes where that helps, so
+  the reminder is never deleted with nothing to show for it.
+- **An event already on the calendar with that title and start isn't written again.** An event has no
+  derived id, unlike an imported task.
+- **Calendar access is asked for when the list is confirmed**, not by a drain at launch.
+
+**The obvious design was a list of app *areas*, and most areas can't take one.** A destination has to be one
+a dictated sentence is a complete record for. A `FoodLogEntry` refuses to exist without at least one
+nutrition figure (`addEntry` in `useFoodLogStore.ts`), which is why food is queued for one. The
+entry-shaped version fails quietly in two directions: `foodDayInputs` states a nutrient for a day only when
+*every* entry that day states it (`nutritionStats.ts`), so one figure-less row drops the whole day out of
+every nutrient average, while `symptomFoodContrasts` still counts the food as eaten.
 
 Five rules hold the rest of it in place:
 

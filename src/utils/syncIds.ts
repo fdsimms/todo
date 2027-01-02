@@ -106,6 +106,9 @@ export const spawnSeed = {
    * that happens to share the second and the title.
    */
   reminderImportModified: (modifiedAtSeconds: number, title: string) => `reminder-mod:${modifiedAtSeconds}:${title}`,
+  /** A dose or mood entry a Reminders capture list records, named like `reminderImport`. */
+  reminderLog: (kind: 'dose' | 'mood', createdAtSeconds: number, title: string) =>
+    `reminder-${kind}:${createdAtSeconds}:${title}`,
   /**
    * The one stack the weekly meal-plan nudge reuses. Which stack that is was
    * device-local (`mealPlanNudgeGroupId`), so two devices that each fired the

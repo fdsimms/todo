@@ -421,6 +421,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/morningCheckIn.ts` — isMorningCheckInCandidate, morningCheckInTasks
 - `src/utils/muscleDiagram.ts` — BodyShape, BODY_WIDTH, BODY_HEIGHT, BODY_GAP, FRONT_BODY, BACK_BODY, HELPING_OPACITY, MuscleRole, muscleRoles, HEAT_FLOOR, +3 more
 - `src/utils/nameTaken.ts` — categoryRenameTaken, projectCategoryTakenBy, recipeRenameTaken, cookbookRenameTaken, choiceGroupRenameTaken, ingredientLineClash
+- `src/utils/namedTaskRows.ts` — TaskRow, taskRows
 - `src/utils/naturalKeyFold.ts` — NaturalKey, NATURAL_KEYS, foldRows, Reference, REFERENCES, SettingReference, SETTING_REFERENCES, foldWinner
 - `src/utils/navHubs.ts` — NavContentCounts, NavHubId, NavDestination, NavHub, NavMenuRow, NAV_HUBS, NAV_MENU_ROWS, hubForRoute, visibleHubMembers, NavMenuOptions, +35 more
 - `src/utils/negativeHabits.ts` — NegativeHabitFields, isNegativeTask, slipsToday, slipAllowanceOf, nextSlipIsFree, lastSlipWasFree, isCleanToday, isFailedToday, slipPatch, undoSlipPatch, +10 more
@@ -582,6 +583,7 @@ name cannot say is where a component appears, and that is `docs/screen-map.md`.
 - `src/utils/recurrenceLabels.ts` — recurrenceUnitLabel, ORDINAL_OPTIONS, MONTH_NAMES, MONTH_ABBREVIATIONS, RecurrenceRule, describeTaskRecurrence, recurrenceRuleOf, describeRecurrence
 - `src/utils/refreshGuard.ts` — RefreshGuard, createRefreshGuard
 - `src/utils/releaseBlocks.ts` — releaseAllBlocks, applyKeyScan
+- `src/utils/reminderCaptureSinks.ts` — CaptureSinkResult, filesElsewhere, fileElsewhere, estimateQueuedMeals
 - `src/utils/reminderCaptures.ts` — CAPTURE_TITLE_MAX_LENGTH, MAX_REMINDER_CAPTURES, makeReminderCapture, parseReminderCaptures, serializeReminderCaptures, activeReminderCaptures, drainableReminderCaptures, captureListIds, captureDraftFields, FilingTargets, +2 more
 - `src/utils/reminderDefault.ts` — DEFAULT_REMINDER_HHMM, defaultReminderAt
 - `src/utils/reminderNudge.ts` — ReminderNudge, nudgeReminderPastMeeting, meetingSignature, meetingAtStart

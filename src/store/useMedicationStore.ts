@@ -82,6 +82,8 @@ export const MILESTONE_DISMISSED_SETTING_KEY = 'medication_milestone_dismissed';
  * that was already at its limit.
  */
 export interface DoseInput {
+  /** A derived id, for a dose recorded unattended (`spawnSeed.reminderLog`). */
+  id?: string;
   name: string;
   amount?: number | null;
   unit?: string | null;
@@ -562,7 +564,7 @@ export const useMedicationStore = create<MedicationStore>((set, get) => ({
     const strength = isCountedUnit(unit) && prefs.strength ? { ...prefs.strength } : null;
     const when = input.at ?? new Date();
     const log: MedicationLog = {
-      id: generateId(),
+      id: input.id ?? generateId(),
       name,
       takenAt: when.toISOString(),
       // getCurrentDayStart for the common case, getDayStart for a backdated
