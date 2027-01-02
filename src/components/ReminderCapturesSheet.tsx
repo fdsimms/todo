@@ -12,6 +12,8 @@ import { useProjectStore } from '../store/useProjectStore';
 import { useTaskStore } from '../store/useTaskStore';
 import { countImportableReminders } from '../utils/remindersImportSync';
 import { findReminderList, reminderListOptions } from '../utils/remindersImport';
+import { requestCalendarPermission } from '../utils/calendarSync';
+import { alertFailedWithSettings } from '../utils/permissionAlert';
 import {
   CAPTURE_TITLE_MAX_LENGTH,
   captureListIds,
@@ -68,8 +70,9 @@ interface Props {
 
 type FilingKind = ReminderCaptureFiling['kind'];
 
-const FILING_OPTIONS: SegmentOption<FilingKind>[] = [
+const FILING_OPTIONS: { value: FilingKind; label: string }[] = [
   { value: 'meal', label: 'Food log' },
+  { value: 'event', label: 'Calendar' },
   { value: 'project', label: 'Project' },
   { value: 'category', label: 'Category' },
   { value: 'tag', label: 'Tag' },
@@ -147,7 +150,12 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
     update: (patch: Partial<ReminderCapture>) => void
   ) => {
     setListPickerFor(null);
-    const count = await countImportableReminders(list.id, 'task');
+    // Asked here, at a tap, so a drain at launch never raises the prompt.
+    if (capture.filing.kind === 'event' && !(await requestCalendarPermission())) {
+      alertFailedWithSettings('Couldn’t use your calendar', 'Turn on calendar access in Settings, then pick the list again.');
+      return;
+    }
+    const count = await countImportableReminders(list.id, 'task', capture);
     if (count === null) {
       Alert.alert('Couldn’t read that list', 'Try again in a moment, or pick a different list.');
       return;
@@ -275,7 +283,7 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
       title="Capture lists"
       caption={
         'Each capture imports one Apple Reminders list. “Hey Siri, add grilled '
-        + 'cheese to my Food list” becomes a task that offers to log the meal when you check it off.'
+        + 'cheese to my Food list” goes to your food log to confirm.'
       }
       rules={captures}
       onChange={setCaptures}
@@ -316,19 +324,31 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
         }));
         return (
           <View>
-            <SegmentedControl<FilingKind>
-              options={FILING_OPTIONS}
-              value={capture.filing.kind}
-              columns={2}
-              onChange={kind => changeFiling(capture, defaultFiling(kind, { projectOptions, categories, tagRegistry }), update)}
+            <PillGroup
+              noun="destination"
+              options={FILING_OPTIONS.map(option => ({
+                key: option.value,
+                label: option.label,
+                selected: capture.filing.kind === option.value,
+                accessibilityLabel: `Send to ${option.label}`,
+                onPress: () => changeFiling(capture, defaultFiling(option.value, { projectOptions, categories, tagRegistry }), update),
+              }))}
             />
+
+            {capture.filing.kind === 'event' && (
+              <View style={styles.block}>
+                <HelpText style={styles.hint}>
+                  “Dentist Friday at 3” goes on your calendar the next time dundundun opens.
+                  One with no day or time goes to your Inbox.
+                </HelpText>
+              </View>
+            )}
 
             {capture.filing.kind === 'meal' && (
               <View style={styles.block}>
                 <HelpText style={styles.hint}>
-                  Checking off a task from this list opens the food log’s entry sheet,
-                  prefilled with what you dictated. Project, Category, and Tag only file
-                  the task.
+                  Each one is estimated and waits on your food log until you tap Log.
+                  Without AI estimates it becomes a task that offers to log the meal.
                 </HelpText>
                 <TouchableOpacity
                   style={styles.toggleRowTop}
@@ -480,7 +500,7 @@ export function ReminderCapturesSheet({ visible, onClose, reminderLists, reserve
       titleMaxLength={CAPTURE_TITLE_MAX_LENGTH}
       emptyIcon="mic-outline"
       emptyTitle="No capture lists"
-      emptySubtitle="Add one to send an Apple Reminders list into your food log, a project, a category or a tag."
+      emptySubtitle="Add one to send an Apple Reminders list into your food log, calendar, a project, a category or a tag."
     />
   );
 }
@@ -500,7 +520,9 @@ function destinationPhrase(
 ): string {
   switch (filing.kind) {
     case 'meal':
-      return 'your Inbox, each offering to log a meal when you check it off';
+      return 'your food log, to confirm there';
+    case 'event':
+      return 'your calendar';
     case 'project': {
       const name = lookup.projects.find(p => p.id === filing.projectId)?.title;
       return name ? `the “${name}” project` : 'your Inbox, because its project was deleted';
@@ -546,6 +568,7 @@ function defaultFiling(
 ): ReminderCaptureFiling {
   switch (kind) {
     case 'meal': return { kind: 'meal', slot: null };
+    case 'event': return { kind: 'event' };
     case 'project': return { kind: 'project', projectId: lookup.projectOptions[0]?.id ?? '' };
     case 'category': return { kind: 'category', category: lookup.categories[0]?.name ?? '' };
     case 'tag': return { kind: 'tag', tag: lookup.tagRegistry[0] ?? '' };

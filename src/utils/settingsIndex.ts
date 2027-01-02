@@ -605,7 +605,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
     keywords: ['remove', 'keep', 'leave', 'duplicate', 'shopping', 'mirror'], kitchen: true },
   { id: 'reminderCaptures', groupId: 'capture', label: 'Capture lists', section: 'Apple Reminders',
     keywords: ['food', 'food log', 'meal', 'ate', 'siri', 'dictate', 'voice', 'project', 'wish list',
-      'category', 'tag', 'another list', 'extra list'] },
+      'category', 'tag', 'another list', 'extra list', 'event', 'calendar', 'appointment'] },
   { id: 'importNow', groupId: 'capture', label: 'Import now', section: 'Apple Reminders',
     keywords: ['sync', 'refresh'] },
 

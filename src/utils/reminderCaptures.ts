@@ -13,13 +13,10 @@ import { slotForHour } from './mealLog';
  * `drainTargets`/`drainOnce` in `remindersImportSync.ts`, the UI is
  * `ReminderCapturesSheet`.
  *
- * **Nothing here writes to any store, and nothing here is a new destination in
- * the app.** Every filing produces `Partial<TaskDraft>`, so a capture is the
- * existing task leg with fields stamped on it. The reason that is worth stating
- * is that the obvious reading of "let a list feed any feature" is a matrix of
- * areas, and this app can only honour the two corners of it where a dictated
- * title is already a complete record. See `ReminderCaptureFiling`'s own note
- * and `docs/arch/reminders-import.md`.
+ * **Nothing here writes to any store.** A project, category or tag filing
+ * produces `Partial<TaskDraft>`, so it is the task leg with fields stamped on
+ * it. Food and events go elsewhere (`reminderCaptureSinks.ts`), and fall back
+ * to a task. See `docs/arch/reminders-import.md`.
  */
 
 /** Cap on a capture's own name, the same length a health rule's title takes. */
@@ -59,6 +56,8 @@ function parseFiling(raw: unknown): ReminderCaptureFiling | null {
           ? (filing.slot as MealSlot)
           : null,
       };
+    case 'event':
+      return { kind: 'event' };
     case 'project':
       return typeof filing.projectId === 'string' && filing.projectId !== ''
         ? { kind: 'project', projectId: filing.projectId }
@@ -210,6 +209,9 @@ export function captureDraftFields(
   switch (filing.kind) {
     case 'meal':
       return { logMealSlot: filing.slot ?? slotForHour(createdAt.getHours()) };
+    case 'event':
+      // Only reached when it couldn't go on the calendar: a plain Inbox task.
+      return {};
     case 'project':
       return { projectId: filing.projectId };
     case 'category':
@@ -239,6 +241,7 @@ export function liveFiling(filing: ReminderCaptureFiling, targets: FilingTargets
   const has = (list: readonly string[] | null, value: string) => list === null || list.includes(value);
   switch (filing.kind) {
     case 'meal':
+    case 'event':
       return filing;
     case 'project':
       return has(targets.projectIds, filing.projectId) ? filing : null;
@@ -267,6 +270,8 @@ export function describeReminderCaptureFiling(
       return filing.slot
         ? `Food log, as ${MEAL_SLOT_LABELS[filing.slot].toLowerCase()}`
         : 'Food log, meal from the time of day';
+    case 'event':
+      return 'Calendar';
     case 'project':
       return names.projectName
         ? `Project: ${names.projectName}`
