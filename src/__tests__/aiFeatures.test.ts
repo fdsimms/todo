@@ -73,8 +73,10 @@ describe('currentAiModelId', () => {
 
   it('maps an id an earlier build saved to its replacement', () => {
     expect(currentAiModelId('claude-haiku-4-5-20251001')).toBe('claude-haiku-5-5');
-    expect(currentAiModelId('claude-sonnet-5')).toBe('claude-sonnet-5-5');
-    expect(currentAiModelId('claude-opus-5')).toBe('claude-opus-5-5');
+    expect(currentAiModelId('claude-sonnet-5')).toBe('claude-sonnet-5-6');
+    expect(currentAiModelId('claude-opus-5')).toBe('claude-opus-5-6');
+    expect(currentAiModelId('claude-sonnet-5-5')).toBe('claude-sonnet-5-6');
+    expect(currentAiModelId('claude-opus-5-5')).toBe('claude-opus-5-6');
   });
 
   it('gives nothing for an id it has never heard of', () => {
