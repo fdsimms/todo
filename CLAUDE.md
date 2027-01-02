@@ -40,16 +40,13 @@ split, branch each piece from `main`, never from a sibling's branch (see below),
 description that the others exist. If you're unsure whether two pieces will collide, assume they
 will and combine them.
 
-**Batch pushes instead of pushing after every individual fix.** This repo is public, because
-a private one would run past the plan's monthly GitHub Actions minutes (so nothing personal goes in
-a commit, a PR, an issue or a fixture), and each push re-runs the whole `test.yml` pipeline. When
-several review comments or CI failures land close together (a batch of nit comments, a CI run failing on more than one check at once), make all the fixes locally
-first — running the verification loop yourself in between — and push once, rather than pushing
-after each one. This doesn't apply to the drive-to-green loop's own round-trip cadence: a fix
-that needs a fresh CI run to confirm (a flaky-vs-real judgment, a build-only failure you can't
-reproduce locally) still has to push and wait, because there's no other way to see the result.
-The distinction is whether the next fix depends on seeing this one's CI result — if it doesn't,
-don't spend a CI run finding that out.
+**Batch pushes.** This repo is public, because a private one would run past the plan's monthly
+GitHub Actions minutes (so nothing personal goes in a commit, a PR, an issue or a fixture), and each
+push re-runs all of `test.yml`. Fix comments or failures that land together locally, verify, and push
+once, unless the next fix depends on seeing this one's CI result.
+
+**End a PR body with `Model:` and `Effort:` lines** for the session that did most of the work
+(`get_session`). Leave out one you can't read or are told not to write.
 
 ## Bugs found in passing
 
