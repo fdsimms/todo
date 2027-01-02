@@ -441,6 +441,8 @@ file is for rules that cut across features. `check-doc-stats.js --check` (run by
 fails when this file passes 50,000 characters or a rules file passes 38,000, just under the 40,000 past
 which a session sees only the start of one.
 
+@docs/model-and-effort.md
+
 ## Working style
 
 **Delegate a search, not an edit.** A subagent earns its round trip when the question is a wide
