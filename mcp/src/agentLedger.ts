@@ -151,7 +151,9 @@ const snippet = (text: string) => (text.length <= 30 ? `"${text}"` : `"${text.sl
  */
 export function describePatch(patch: object, before?: object | null): string {
   const was = (before ?? {}) as Record<string, unknown>;
-  return Object.entries(patch as Record<string, unknown>).filter(([, v]) => v !== undefined).map(([k, v]) => {
+  // `apply` is how confirmWrites runs a handler, not a field a handler's
+  // spread arguments change.
+  return Object.entries(patch as Record<string, unknown>).filter(([k, v]) => k !== 'apply' && v !== undefined).map(([k, v]) => {
     const name = humanize(k);
     const old = was[k];
     if (Array.isArray(v)) return Array.isArray(old) ? `${name} from ${old.length} to ${v.length}` : `${name} replaced (${v.length})`;
@@ -886,14 +888,14 @@ export function withAgentLedger(replica: Replica, record: (entries: AgentLedgerE
       return entry;
     },
 
-    moveFoodEntry(id, at) {
-      const result = replica.moveFoodEntry(id, at);
-      log({ action: 'moved', subject: 'food', title: 'Food log', taskId: null, recordId: result.to.id, note: `Move "${result.to.label}" in the food log from ${result.from.dayKey} to ${result.to.dayKey}` });
+    moveFoodEntry(id, at, slot) {
+      const result = replica.moveFoodEntry(id, at, slot);
+      log({ action: 'moved', subject: 'food', title: 'Food log', taskId: null, recordId: result.to.id, note: `Move "${result.to.label}" in the food log from ${result.from.dayKey} to ${result.to.dayKey}${slot === undefined ? '' : slot ? ` for ${slot}` : ', outside any meal'}` });
       return result;
     },
 
-    duplicateFoodEntry(id, at, amount) {
-      const entry = replica.duplicateFoodEntry(id, at, amount);
+    duplicateFoodEntry(id, at, amount, slot) {
+      const entry = replica.duplicateFoodEntry(id, at, amount, slot);
       const kcal = entry.nutrition.amounts.calorieKcal;
       const asAmount = amount ? ` at ${entry.quantity}${kcal !== undefined ? ` (${kcal} kcal)` : ''}` : '';
       log({ action: 'created', subject: 'food', title: 'Food log', taskId: null, recordId: entry.id, note: `Copy "${entry.label}" in the food log to ${entry.dayKey}${entry.slot ? ` for ${entry.slot}` : ''}${asAmount}` });

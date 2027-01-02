@@ -789,6 +789,15 @@ describe('changing the amount of a measured food entry', () => {
     expect(copy.healthWritePending).toBe(true);
   });
 
+  it('copies and moves under another meal, and keeps the meal when none is named', () => {
+    const entry = logMeasured(10);
+    const copy = duplicateFoodEntry(replica, entry.id, '2030-03-11', undefined, 'snack').logged;
+    expect(copy.slot).toBe('snack');
+    expect(duplicateFoodEntry(replica, copy.id, '2030-03-12').logged.slot).toBe('snack');
+    expect(duplicateFoodEntry(replica, copy.id, '2030-03-13', undefined, null).logged.slot).toBeUndefined();
+    expect(moveFoodEntry(replica, copy.id, '2030-03-14', 'dinner').moved.slot).toBe('dinner');
+  });
+
   it('copies at the original amount when none is given, and refuses an amount for an estimate', () => {
     const entry = logMeasured(10);
     expect(duplicateFoodEntry(replica, entry.id, '2030-03-11').logged).toMatchObject({ quantity: '10 g' });

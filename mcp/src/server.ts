@@ -2048,10 +2048,11 @@ function registerWriteTools(
     {
       id: z.string().min(1),
       at: z.string().min(1).describe('The new moment: an ISO date-time, or YYYY-MM-DD for noon that day.'),
+      slot: z.enum(KITCHEN_MEAL_SLOTS as unknown as [MealSlot, ...MealSlot[]]).nullable().optional().describe('The meal it goes under. Leave out to keep the original\'s; null files it under none.'),
     },
-    async ({ id, at }) => {
+    async ({ id, at, slot }) => {
       try {
-        return json(await withWrite(() => moveFoodEntry(replica, id, at)));
+        return json(await withWrite(() => moveFoodEntry(replica, id, at, slot)));
       } catch (e) {
         return json({ error: e instanceof Error ? e.message : 'Could not move that entry.' });
       }
@@ -2066,10 +2067,11 @@ function registerWriteTools(
       at: happenedAt('An ISO date-time, or YYYY-MM-DD for noon that day. Default now.'),
       grams: z.number().positive().optional().describe('Weight of the new helping in grams. Give this or quantity.'),
       quantity: z.string().min(1).optional().describe('The new amount as the app\'s amount field takes it, e.g. "2 servings" or "1 slice". Give this or grams.'),
+      slot: z.enum(KITCHEN_MEAL_SLOTS as unknown as [MealSlot, ...MealSlot[]]).nullable().optional().describe('The meal it goes under. Leave out to keep the original\'s; null files it under none.'),
     },
-    async ({ id, at, grams, quantity }) => {
+    async ({ id, at, grams, quantity, slot }) => {
       try {
-        return json(await withWrite(() => duplicateFoodEntry(replica, id, at, { grams, quantity })));
+        return json(await withWrite(() => duplicateFoodEntry(replica, id, at, { grams, quantity }, slot)));
       } catch (e) {
         return json({ error: e instanceof Error ? e.message : 'Could not log that again.' });
       }
