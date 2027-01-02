@@ -15,7 +15,12 @@ import {
 } from '../utils/recipeScale';
 import { formatServingsRange } from '../utils/recipeUtils';
 import { haptics } from '../utils/haptics';
+import { useTextScale } from '../hooks/useTextScale';
 import { HoverTouchable } from './HoverTouchable';
+
+// A chip's height at the default text size, so the reset button sits level with
+// the first row of chips.
+const CHIP_HEIGHT = 40;
 
 // Same ceiling RecipeEditor's own servings stepper caps `Recipe.servings` at —
 // the base a target is a ratio against can never exceed it, so the target
@@ -87,6 +92,7 @@ export function RecipeScaleChips({
 }: Props) {
   const colors = useColors();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const textScale = useTextScale();
   const active = normalizeScale(value);
   const servings = baseServings != null && baseServings > 0
     ? targetServingsFor(baseServings, active)
@@ -138,10 +144,19 @@ export function RecipeScaleChips({
               onChange(1);
             }}
             hitSlop={8}
+            style={[styles.reset, { height: CHIP_HEIGHT * textScale }]}
             accessibilityRole="button"
             accessibilityLabel="Reset to the recipe as written"
           >
-            <Ionicons name="close-circle" size={iconSize.md} color={colors.textTertiary} />
+            {/* A drawn circle rather than the `close-circle` glyph, which showed
+                lopsided on an iPhone here. */}
+            <View style={styles.resetCircle}>
+              <Ionicons
+                name="close"
+                size={iconSize.xs}
+                color={surface === 'card' ? colors.bgSecondary : colors.bg}
+              />
+            </View>
           </HoverTouchable>
         )}
       </View>
@@ -183,6 +198,15 @@ const makeStyles = (colors: Colors) => StyleSheet.create({
   wrap: { gap: spacing.smd },
   chipsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   chips: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  reset: { justifyContent: 'center' },
+  resetCircle: {
+    width: 18,
+    height: 18,
+    borderRadius: radius.full,
+    backgroundColor: colors.textTertiary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   chip: {
     borderRadius: radius.full,
     paddingHorizontal: spacing.md,
